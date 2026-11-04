@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 家計簿を使える2人のメールアドレス（Authenticationに登録したものと同じにする）
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email in ['kohei.yama0408@gmail.com', 'maika.yama0518@gmail.com'];
+    }
+    match /{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}
