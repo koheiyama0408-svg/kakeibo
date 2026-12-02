@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8553d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="カレンダー">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>家族カレンダー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, practical, for a busy family glancing at it daily
+   IDEA: the paper calendar on the fridge with a colored sticker per kind of plan
+   PICTURE: the month grid itself, with a legend of six kinds and a month tally
+   COLOUR and TYPE: tomato header band, white paper, one color per kind; Zen Maru Gothic
+   LAYOUT: band + legend, month grid or list, then tally & day panel; stack on phone */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f4,#16130f);--paper:light-dark(#fff,#211d18);--ink:light-dark(#2a2320,#f3ece4);--mute:light-dark(#857870,#a89a8e);--line:light-dark(#ece4da,#352f28);--band:#e8553d;--sun:#d8432e;--sat:#2f6fdb;--sel:light-dark(#fff1e6,#3a2a20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f2a100;outline-offset:2px}
+header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) max(4vw,14px) 12px}
+.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+h1{margin:0;font-size:clamp(28px,6vw,44px);line-height:1.05;font-weight:900;flex:1;white-space:nowrap}
+h1 small{font-size:.45em;font-weight:700;opacity:.85;margin-inline-start:6px}
+.nav{display:flex;gap:6px}
+.nav button,.tabs button{min-width:44px;height:44px;border:0;border-radius:22px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;padding:0 14px}
+.nav button:hover{background:rgba(255,255,255,.32)}
+.tabs{display:flex;gap:4px;background:rgba(0,0,0,.12);border-radius:24px;padding:3px}
+.tabs button{height:38px;background:none}
+.tabs button[aria-selected=true]{background:#fff;color:var(--band)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;max-width:1240px;margin:10px auto 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:6px 12px;min-height:36px;background:#fff;color:#2a2320;font-weight:700;font-size:14px}
+.chip i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.chip.off{opacity:.45;text-decoration:line-through}
+.chip.edit{background:rgba(255,255,255,.2);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:14px max(4vw,10px) calc(150px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;align-items:start}
+.cal,.card{background:var(--paper);border-radius:16px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(60,30,10,.07)}
+.cal{overflow:hidden}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow div{text-align:center;font-size:13px;font-weight:700;padding:8px 0;color:var(--mute);border-bottom:1px solid var(--line)}
+.dow div:first-child{color:var(--sun)}.dow div:last-child{color:var(--sat)}
+.day{min-height:104px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:none;padding:4px;text-align:start;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.day:nth-child(7n){border-right:0}
+.day .n{font-size:14px;font-weight:700;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;flex:none}
+.day.su .n{color:var(--sun)}.day.sa .n{color:var(--sat)}
+.day.out{opacity:.35}
+.day.today .n{background:var(--band);color:#fff}
+.day.sel{background:var(--sel)}
+.bd{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;border:1.5px solid var(--c);color:color-mix(in srgb,var(--c) 70%,#000);background:var(--paper);font-style:normal;font-weight:700;font-size:.82em;line-height:1;margin-right:3px;vertical-align:-.15em;flex:none}
+.ev .bd{width:1.45em;height:1.45em;border-width:1px;margin-right:2px}
+.erow .bd{font-size:.78em;margin-right:5px;vertical-align:.08em}
+.ev em{font-style:normal;font-weight:700;margin-right:3px}
+.ev{font-size:12px;line-height:1.35;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--c) 18%,transparent);border-left:3px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:11px;color:var(--mute);padding-left:4px}
+.bars{display:none;flex-direction:column;gap:2px;padding:0 1px}
+.bars i{height:5px;border-radius:3px;background:var(--c)}
+.listv{padding:6px 14px 14px}
+.lday{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:10px;border-bottom:1px solid var(--line);padding:10px 0}
+.lday:last-child{border-bottom:0}
+.lday .dd{font-weight:900;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+.lday .dd small{display:block;font-size:12px;font-weight:700;color:var(--mute)}
+.lday.su .dd small{color:var(--sun)}.lday.sa .dd small{color:var(--sat)}
+.lday.today .dd{color:var(--band)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border:0;display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:5px 10px;min-height:36px;background:color-mix(in srgb,var(--c) 16%,transparent);border-left:4px solid var(--c);font-size:14px;text-align:start}
+.tag b{font-weight:700}.tag span{color:var(--mute);font-size:12px;white-space:nowrap}
+aside{display:grid;gap:18px}
+.card{padding:16px}
+h2{margin:0 0 10px;font-size:20px;line-height:1.2;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tally{display:grid;gap:6px}
+.mrow{display:grid;gap:6px;padding:10px;border-radius:12px;border:1.5px solid var(--line);border-left:5px solid var(--c)}
+.mb{text-align:center;padding:4px!important;font-weight:700}
+.mtop{display:grid;grid-template-columns:44px 48px minmax(0,1fr) auto;gap:8px;align-items:center}
+.mtop input[type=color]{padding:2px;min-height:44px}
+.mdel{border:0;background:none;color:var(--sun);font-weight:700;min-height:44px;padding:0 6px;white-space:nowrap}
+.mrow label{font-size:12px}
+.mrow label input{min-height:40px;font-size:16px;padding:8px}
+.mini-link{border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;min-height:36px}
+.tr.off{opacity:.4}.tr.off .nm{text-decoration:line-through}
+.tr{border:0;background:none;width:100%;text-align:start;min-height:36px;border-radius:8px;padding:2px 6px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}
+.tr .nm{display:flex;align-items:center;gap:8px}
+.tr .nm i{width:12px;height:12px;border-radius:4px;background:var(--c);flex:none}
+.tr .ct{font-weight:900;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tr .ct small{font-size:12px;font-weight:700;color:var(--mute);margin-left:2px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;align-items:start;border:0;background:none;text-align:start;padding:8px;border-radius:10px;width:100%}
+.item:hover{background:var(--sel)}
+.item .t{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.item .b{border-left:4px solid var(--c);padding-left:10px}
+.item .ti{font-weight:700}
+.item .m{font-size:13px;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.add{border:0;background:var(--band);color:#fff;font-weight:700;border-radius:22px;height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;border:0;background:var(--band);color:#fff;font-size:32px;line-height:1;box-shadow:0 8px 20px rgba(232,85,61,.4);z-index:5}
+.status{font-size:12px;color:var(--mute);text-align:center;grid-column:1/-1}
+dialog{border:0;border-radius:18px;padding:0;width:min(460px,94vw);max-height:92vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(30,20,10,.45)}
+form{padding:18px;display:grid;gap:12px}
+label,.lbl{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mute)}
+input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);min-height:44px;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.who label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:20px;padding:6px 12px;min-height:40px;color:var(--ink);cursor:pointer;font-size:14px}
+.who input{display:none}
+.who label:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+.who i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{border:1.5px dashed var(--line);background:none;border-radius:16px;padding:4px 12px;min-height:34px;font-size:14px}
+.mini{border:1.5px solid var(--line);border-radius:12px;padding:8px}
+.mini .mh{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--ink);font-size:15px}
+.mini .mh button{width:40px;height:36px;border:0;background:none;font-size:20px}
+.mini .mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.mini .mg span{font-size:11px;color:var(--mute)}
+.mini .mg button{height:36px;border:0;border-radius:8px;background:none;font-variant-numeric:tabular-nums;font-size:14px}
+.mini .mg button.on{background:var(--band);color:#fff;font-weight:700}
+.mini .hint{font-size:12px;color:var(--mute);margin-top:4px}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts button{height:44px;border-radius:22px;padding:0 18px;border:1.5px solid var(--line);background:none;font-weight:700}
+.acts .pri{background:var(--band);border-color:var(--band);color:#fff}
+.acts .del{color:var(--sun);margin-inline-end:auto}
+.err{color:var(--sun);font-size:13px;min-height:1em}
+.quick{grid-column:1/-1;display:grid;gap:10px}
+.quick h2{margin:0}
+.qrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.qhint{font-size:13px;color:var(--mute)}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;color:var(--ink)}
+.trow .ghost{height:44px}
+.add.big{height:54px;font-size:17px;border-radius:27px;width:100%}
+.add:disabled{opacity:.45}
+.presets button.on{border-style:solid;border-color:var(--band);background:var(--sel);font-weight:700}
+.presets button small{color:var(--mute);margin-left:4px;font-size:12px}
+.mini .mg button.td{box-shadow:inset 0 0 0 1.5px var(--band)}
+.mini .mg button.has::after{content:"";display:block;width:4px;height:4px;border-radius:50%;background:var(--mute);margin:-2px auto 0}
+.erow{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px;align-items:center;border:0;background:none;width:100%;text-align:start;padding:6px 4px;border-radius:8px;min-height:44px}
+.erow:hover{background:var(--sel)}
+.erow .tm{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;white-space:nowrap}
+.erow .tm.ad{color:var(--mute);font-weight:500}
+.erow .tt{border-left:4px solid var(--c);padding-left:8px;line-height:1.3}
+.erow .tt b{display:block}
+.erow .tt small{color:var(--mute);font-size:12px}
+.lday.past{opacity:.5}
+.qp{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.qp li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--c) 12%,transparent);border-left:4px solid var(--c);font-size:14px}
+.qp li b{white-space:nowrap}
+.qp li.bad{--c:#d8432e}
+.qp small{color:var(--mute)}
+.qact{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+.ghost{border:1.5px solid var(--line);background:none;border-radius:22px;height:40px;padding:0 16px;font-weight:700}
+[hidden]{display:none!important}
+.btm{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:var(--paper);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+.btm button{border:0;background:none;min-height:52px;border-radius:12px;font-weight:700;font-size:13px;color:var(--mute);display:grid;justify-items:center;gap:2px}
+.btm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btm button[aria-selected=true]{color:var(--band)}
+body.q .cal,body.q aside,body.q .fab,body.q .filters{display:none}
+body:not(.q) .quick{display:none}
+.login{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px}
+.lbox{width:100%;max-width:400px;display:grid;gap:12px;background:var(--paper);border-radius:18px;padding:22px;box-shadow:0 8px 24px rgba(60,30,10,.08)}
+.lbox h2{margin:0}
+#l-err{color:var(--sun);font-size:13px;min-height:1.2em;margin:0}
+.acct{display:flex;justify-content:center;gap:10px;align-items:center;flex-wrap:wrap}
+.acct button{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:12px;min-height:36px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ev em{display:none}.day .ev .bd{font-size:9px;width:13px;height:13px;margin-right:1px;vertical-align:-1px}.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*max(4vw,14px));padding-inline:max(4vw,14px)}.filters .chip{flex:none}.cal{margin-inline:calc(-1*max(4vw,10px) + 2px);border-radius:12px}.day{min-height:92px;padding:2px 1px;gap:1px}.day .ev{font-size:10px;line-height:1.3;padding:1px 2px;border-left-width:2px;border-radius:3px;letter-spacing:-.03em;text-overflow:clip}.day .more{font-size:10px;padding-left:2px}.day .n{font-size:13px;width:22px;height:22px;margin-left:2px}.nav button{padding:0 10px}h1{flex-basis:100%}}
+@media(prefers-reduced-motion:no-preference){#body{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1 id="title">家族カレンダー</h1>
+
+    <div class="nav">
+      <button id="prev" aria-label="前の月">‹</button>
+      <button id="today">今日</button>
+      <button id="next" aria-label="次の月">›</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="card quick" aria-label="予定を追加">
+    <h2>予定を追加</h2>
+    <div class="lbl">項目<div class="who" id="qCat"></div></div>
+    <label>予定名<input id="qTitle" maxlength="60" autocomplete="off"></label>
+    <div class="presets" id="qPre"></div>
+    <div class="lbl">日付 <span class="qhint" id="qCount"></span><div class="mini" id="qMini"></div></div>
+    <div class="lbl">時間
+      <div class="trow"><input id="qStart" type="time" aria-label="開始"><span>〜</span><input id="qEnd" type="time" aria-label="終了"><button type="button" class="ghost" id="qAllDay">終日</button></div>
+    </div>
+    <div class="row2">
+      <label>くり返し<select id="qRep"><option value="none">なし</option><option value="weekly">毎週</option><option value="monthly">毎月</option></select></label>
+      <label>メモ（任意）<input id="qMemo" maxlength="300" placeholder="持ち物・場所"></label>
+    </div>
+    <p class="qhint" id="qHint" style="margin:0"></p>
+    <button class="add big" id="qSave" disabled>日付を選んでください</button>
+  </section>
+  <section class="cal" aria-label="今月の予定"><div id="body"></div></section>
+  <aside>
+    <div class="card">
+      <h2><span id="dayTitle">今日</span><button class="add" id="addDay">＋ 追加</button></h2>
+      <ul class="list" id="dayList"></ul>
+    </div>
+    <div class="card">
+      <h2>今月のまとめ<button class="mini-link" id="editMem">項目を編集</button></h2>
+      <div class="tally" id="tally"></div>
+      <p class="qhint" style="margin:8px 0 0">項目をタップすると、カレンダーでの表示・非表示を切り替えられます</p>
+    </div>
+  </aside>
+  <p class="status" id="status">読み込み中…</p>
+  <div class="status acct"><span id="aEmail"></span><button id="aOut">ログアウト</button></div>
+</main>
+<nav class="btm" role="tablist">
+  <button role="tab" id="tCal" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>カレンダー</button>
+  <button role="tab" id="tList" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>一覧</button>
+  <button role="tab" id="tQuick" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>予定を追加</button>
+</nav>
+<div class="login" id="login" hidden>
+  <form class="lbox" id="loginForm" novalidate>
+    <h2>家族カレンダー</h2>
+    <p class="qhint" style="margin:0">家計簿と同じメールアドレスとパスワードでログインします</p>
+    <label>メール<input type="email" id="lEmail" autocomplete="username" inputmode="email"></label>
+    <label>パスワード<input type="password" id="lPass" autocomplete="current-password"></label>
+    <p id="l-err" role="alert"></p>
+    <div class="acts"><button type="submit" class="pri" id="lBtn" style="width:100%">ログイン</button></div>
+  </form>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../config.js"></script>
+
+<dialog id="dlg">
+  <form id="evForm">
+    <h2 id="dlgTitle">予定を追加</h2>
+    <div class="lbl">種類<div class="who" id="fCat"></div></div>
+    <label>予定<input id="fTitle" required maxlength="60" placeholder="例：プール、運動会"></label>
+    <div class="presets" id="fPre"></div>
+    <div class="lbl" id="dateWrap">日付</div>
+    <div class="row2">
+      <label>開始<input id="fStart" type="time"></label>
+      <label>終了<input id="fEnd" type="time"></label>
+    </div>
+    <div class="row2">
+      <label>くり返し<select id="fRep"><option value="none">なし</option><option value="weekly">毎週</option><option value="monthly">毎月</option><option value="yearly">毎年</option></select></label>
+      <label>くり返し終了日<input id="fUntil" type="date"></label>
+    </div>
+    <label>メモ<textarea id="fMemo" rows="2" maxlength="300" placeholder="持ち物・場所など"></textarea></label>
+    <div class="err" id="fErr"></div>
+    <div class="acts">
+      <button type="button" class="del" id="fDel" hidden>削除</button>
+      <button type="button" id="fCancel">キャンセル</button>
+      <button type="submit" class="pri" id="fSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="memDlg" style="width:min(520px,96vw)">
+  <form id="memForm">
+    <h2>項目の編集</h2>
+    <p class="qhint" style="margin:0">色の右の欄は、予定名の頭に◯で付く1文字です。項目名を入れると最初の1文字が自動で入り、好きな文字に変えることもできます。「予定名の候補」は予定を入れるときにボタンで出ます（カンマ区切りで複数）</p>
+    <div id="memFields" style="display:grid;gap:10px"></div>
+    <button type="button" class="ghost" id="memAdd">＋ 項目を追加</button>
+    <div class="err" id="memErr"></div>
+    <div class="acts"><button type="button" id="memCancel">キャンセル</button><button type="submit" class="pri">保存</button></div>
+  </form>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const WD='日月火水木金土';
+const DEF=[
+ {id:'school',b:'叶',name:'叶莉 スクール',c:'#f29a00',pre:['スクール'],kw:['登園','学校']},
+ {id:'event',b:'叶',name:'叶莉 スクール行事',c:'#d6336c',pre:['参観日','運動会','発表会','遠足'],kw:['スクール行事','行事','参観','懇談','面談','説明会','お遊戯会','クリスマス会']},
+ {id:'bento',b:'叶',name:'叶莉 お弁当の日',c:'#0f9fb5',pre:['お弁当'],kw:['弁当']},
+ {id:'klesson',b:'叶',name:'叶莉 習い事',c:'#8e5bd0',pre:['バレエ','プール'],kw:['水泳']},
+ {id:'slesson',b:'心',name:'心利 習い事',c:'#2fa36b',pre:['英語','ベビーパーク'],kw:['ベビパ','えいご']},
+ {id:'work',b:'皓',name:'皓平 休み',c:'#2f6fdb',pre:['休み'],kw:['休日','オフ','有給','休']},
+ {id:'other',b:'',name:'その他',c:'#8a7d73',pre:[],kw:[]}
+];
+const PAL=['#e8553d','#f29a00','#d6336c','#0f9fb5','#8e5bd0','#2fa36b','#2f6fdb','#b5651d','#5c6bc0','#00897b'];
+let cats=DEF.map(m=>({...m}));
+let events=[];
+let hidden=new Set();
+const now=new Date();
+let view=new Date(now.getFullYear(),now.getMonth(),1);
+let sel=ymd(now);
+let tab='cal';
+let db=null,editId=null,picked=new Set(),mView=null;
+const cat=id=>cats.find(m=>m.id===id)||cats.find(m=>m.id==='other')||cats[cats.length-1];
+
+// ---- storage ----
+const LS='familyCal.app';
+const TIMES_DOC='cal_settings/times';
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');events=j.events||[];if(j.cats)mergeCats(j.cats,j.catsV)}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({events,cats:catList(),catsV:2}))}catch(e){}}
+const words=v=>(Array.isArray(v)?v:String(v||'').split(/[,、，・\s]+/)).map(x=>String(x).trim().slice(0,20)).filter(Boolean).slice(0,20);
+const catList=()=>cats.map(({id,b,name,c,pre,kw})=>({id,b:b||'',name,c,pre,kw}));
+const first1=t=>Array.from(String(t||'').trim())[0]||'';
+const bd=c=>c.b?`<i class="bd">${esc(c.b)}</i>`:'';
+function mergeCats(l,v){
+  const okc=c=>/^#[0-9a-f]{6}$/i.test(c);
+  if(v===2){
+    const out=l.filter(x=>x&&typeof x.id==='string'&&/^[\w-]{1,30}$/.test(x.id)).slice(0,30).map(x=>{const d=DEF.find(m=>m.id===x.id)||{};const nm=String(x.name||d.name||'項目').slice(0,16);return{id:x.id,b:typeof x.b==='string'?first1(x.b):(x.id==='other'?'':first1(nm)),name:nm,c:okc(x.c)?x.c:(d.c||'#8a7d73'),pre:words(x.pre),kw:words(x.kw)}});
+    if(!out.some(x=>x.id==='other'))out.push({...DEF[DEF.length-1]});
+    cats=out;return;
+  }
+  cats=DEF.map(m=>{const f=l.find(x=>x&&x.id===m.id);return f?{...m,name:(f.name&&f.name!=='皓平 出勤'?String(f.name):m.name).slice(0,16),c:okc(f.c)?f.c:m.c}:{...m}});
+}
+async function saveEvent(ev){
+  if(db){await db.collection('cal_events').doc(ev.id).set(ev)}
+  else{const i=events.findIndex(e=>e.id===ev.id);if(i>=0)events[i]=ev;else events.push(ev);saveLocal()}
+}
+async function deleteEvent(id){
+  if(db){await db.collection('cal_events').doc(id).delete()}
+  else{events=events.filter(e=>e.id!==id);saveLocal()}
+}
+async function saveCats(){
+  const list=catList();
+  if(db){await db.doc('cal_settings/cats').set({v:2,list})}else saveLocal();
+}
+
+// ---- occurrences ----
+function occursOn(ev,ds){
+  if(ds<ev.date)return false;
+  if(ev.until&&ds>ev.until)return false;
+  if(ev.date===ds)return true;
+  const a=parse(ev.date),b=parse(ds);
+  if(ev.repeat==='weekly')return a.getDay()===b.getDay();
+  if(ev.repeat==='monthly')return a.getDate()===b.getDate();
+  if(ev.repeat==='yearly')return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth();
+  return false;
+}
+const order=id=>cats.findIndex(c=>c.id===id);
+function eventsOn(ds,all){
+  return events.filter(e=>(all||!hidden.has(cat(e.cat).id))&&occursOn(e,ds)).sort((x,y)=>(x.start||'').localeCompare(y.start||'')||order(x.cat)-order(y.cat));
+}
+const timeTxt=e=>e.start?(e.start+(e.end?'–'+e.end:'')):'終日';
+function monthDays(){const n=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();return Array.from({length:n},(_,i)=>new Date(view.getFullYear(),view.getMonth(),i+1))}
+
+// ---- render ----
+function render(){
+  $('title').innerHTML=view.getFullYear()+'年 '+(view.getMonth()+1)+'月<small>家族カレンダー</small>';
+  $('tCal').setAttribute('aria-selected',tab==='cal');$('tList').setAttribute('aria-selected',tab==='list');$('tQuick').setAttribute('aria-selected',tab==='quick');document.body.classList.toggle('q',tab==='quick');
+  const today=ymd(new Date());
+  if(tab==='quick'){drawQuick();return}
+  if(tab==='cal'){
+    const first=new Date(view.getFullYear(),view.getMonth(),1);
+    const start=new Date(first);start.setDate(1-first.getDay());
+    let h='<div class="dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="grid">';
+    for(let i=0;i<42;i++){
+      const d=new Date(start);d.setDate(start.getDate()+i);
+      if(i===35&&d.getMonth()!==view.getMonth())break;
+      const ds=ymd(d),list=eventsOn(ds),w=d.getDay();
+      const cls=['day',w===0?'su':'',w===6?'sa':'',d.getMonth()!==view.getMonth()?'out':'',ds===today?'today':'',ds===sel?'sel':''].join(' ');
+      h+=`<button class="${cls}" data-d="${ds}" aria-label="${d.getMonth()+1}月${d.getDate()}日 予定${list.length}件"><span class="n">${d.getDate()}</span>`+
+        list.slice(0,4).map(e=>`<span class="ev" style="--c:${esc(cat(e.cat).c)}">${bd(cat(e.cat))}${e.start?`<em>${esc(e.start)}</em>`:''}${esc(e.title)}</span>`).join('')+
+        (list.length>4?`<span class="more">ほか${list.length-4}件</span>`:'')+
+        `<span class="bars">${list.slice(0,5).map(e=>`<i style="--c:${esc(cat(e.cat).c)}"></i>`).join('')}</span></button>`;
+    }
+    $('body').innerHTML=h+'</div>';
+  }else{
+    let h='';
+    for(const d of monthDays()){
+      const ds=ymd(d),l=eventsOn(ds);if(!l.length)continue;const w=d.getDay();
+      h+=`<div class="lday${w===0?' su':w===6?' sa':''}${ds===today?' today':''}${ds<today?' past':''}" ${ds===today?'id="lToday"':''}><div class="dd">${d.getDate()}<small>${WD[w]}${ds===today?' 今日':''}</small></div><div>`+
+        l.map(e=>`<button class="erow" data-e="${esc(e.id)}"><span class="tm${e.start?'':' ad'}">${esc(timeTxt(e))}</span><span class="tt" style="--c:${esc(cat(e.cat).c)}"><b>${bd(cat(e.cat))}${esc(e.title)}</b><small>${esc(cat(e.cat).name)}${e.memo?' ・ '+esc(e.memo):''}</small></span></button>`).join('')+'</div></div>';
+    }
+    $('body').innerHTML='<div class="listv">'+(h||'<p class="empty">この月の予定はまだありません。下の「予定を追加」から入れられます。</p>')+'</div>';
+  }
+  // tally: number of days per category this month
+  const days=monthDays().map(ymd);
+  $('tally').innerHTML=cats.filter(c=>c.id!=='other'||events.some(e=>cat(e.cat).id==='other')).map(c=>{
+    const n=days.filter(ds=>events.some(e=>cat(e.cat).id===c.id&&occursOn(e,ds))).length;
+    return `<button class="tr${hidden.has(c.id)?' off':''}" data-f="${esc(c.id)}" aria-pressed="${!hidden.has(c.id)}" style="--c:${esc(c.c)}"><span class="nm"><i></i>${esc(c.name)}</span><span class="ct">${n}<small>日</small></span></button>`}).join('');
+  const sd=parse(sel);
+  $('dayTitle').textContent=`${sd.getMonth()+1}月${sd.getDate()}日（${WD[sd.getDay()]}）`;
+  $('dayList').innerHTML=eventsOn(sel,true).map(e=>`<li><button class="erow" data-e="${esc(e.id)}"><span class="tm${e.start?'':' ad'}">${esc(timeTxt(e))}</span><span class="tt" style="--c:${esc(cat(e.cat).c)}"><b>${bd(cat(e.cat))}${esc(e.title)}</b><small>${esc(cat(e.cat).name)}${e.repeat&&e.repeat!=='none'?' ・ '+({weekly:'毎週',monthly:'毎月',yearly:'毎年'}[e.repeat]||''):''}${e.memo?' ・ '+esc(e.memo):''}</small></span></button></li>`).join('')||'<li class="empty">予定はありません</li>';
+}
+
+// ---- dialog ----
+function drawMini(){
+  const y=mView.getFullYear(),m=mView.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
+  let g=[...'日月火水木金土'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(first);
+  for(let i=1;i<=n;i++){const ds=y+'-'+pad(m+1)+'-'+pad(i);g+=`<button type="button" data-p="${ds}" class="${picked.has(ds)?'on':''}" aria-pressed="${picked.has(ds)}">${i}</button>`}
+  $('mini').innerHTML=`<div class="mh"><button type="button" data-mm="-1" aria-label="前の月">‹</button>${y}年${m+1}月<button type="button" data-mm="1" aria-label="次の月">›</button></div><div class="mg">${g}</div><div class="hint">日付をタップして複数選べます（選択中 ${picked.size}日）</div>`;
+  $('fSave').textContent=picked.size>1?`${picked.size}日分を保存`:'保存';
+}
+function setCat(id){
+  const c=cat(id);
+  $('fPre').innerHTML=c.pre.map(p=>`<button type="button" data-pre="${esc(p)}">${esc(p)}</button>`).join('');
+  const t=$('fTitle').value.trim();
+  if(!t||cats.some(x=>x.pre.includes(t)))$('fTitle').value=c.pre[0]||'';
+}
+function openDlg(ev,date){
+  editId=ev?ev.id:null;
+  $('dlgTitle').textContent=ev?'予定を編集':'予定を追加';
+  $('fTitle').value=ev?ev.title:'';
+  $('fStart').value=ev?.start||'';$('fEnd').value=ev?.end||'';
+  $('fRep').value=ev?.repeat||'none';$('fUntil').value=ev?.until||'';
+  $('fMemo').value=ev?.memo||'';$('fErr').textContent='';
+  const cid=ev?.cat||cats[0].id;
+  $('fCat').innerHTML=cats.map(m=>`<label style="--c:${esc(m.c)}"><input type="radio" name="cat" value="${esc(m.id)}"${m.id===cid?' checked':''}><i></i>${esc(m.name)}</label>`).join('');
+  if(ev){$('dateWrap').innerHTML='日付<input id="fDate" type="date" required value="'+esc(ev.date)+'">';$('fPre').innerHTML='';$('fSave').textContent='保存'}
+  else{const d0=date||sel;picked=new Set([d0]);const d=parse(d0);mView=new Date(d.getFullYear(),d.getMonth(),1);$('dateWrap').innerHTML='日付<div class="mini" id="mini"></div>';drawMini();setCat(cid)}
+  $('fDel').hidden=!ev;
+  $('dlg').showModal();
+}
+$('dlg').addEventListener('click',e=>{
+  const p=e.target.closest('[data-p]');if(p){const d=p.dataset.p;picked.has(d)?picked.delete(d):picked.add(d);drawMini();return}
+  const mm=e.target.closest('[data-mm]');if(mm){mView=new Date(mView.getFullYear(),mView.getMonth()+Number(mm.dataset.mm),1);drawMini();return}
+  const pr=e.target.closest('[data-pre]');if(pr){$('fTitle').value=pr.dataset.pre;return}
+});
+$('fCat').addEventListener('change',e=>{if(!editId)setCat(e.target.value)});
+$('evForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const base={title:$('fTitle').value.trim(),start:$('fStart').value,end:$('fEnd').value,
+    cat:(document.querySelector('#fCat input:checked')||{}).value||'other',repeat:$('fRep').value,
+    until:$('fRep').value==='none'?'':$('fUntil').value,memo:$('fMemo').value.trim(),updatedAt:Date.now()};
+  const dates=editId?[$('fDate').value]:[...picked].sort();
+  if(!base.title){$('fErr').textContent='予定の名前を入れてください';return}
+  if(!dates.length||!dates[0]){$('fErr').textContent='日付を選んでください';return}
+  $('fSave').disabled=true;
+  try{
+    for(const d of dates){await saveEvent({...base,id:editId||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),date:d})}
+    sel=dates[0];const d=parse(sel);view=new Date(d.getFullYear(),d.getMonth(),1);$('dlg').close();render();
+  }catch(err){$('fErr').textContent=err?.code==='permission-denied'?'このカレンダーを編集する権限がありません':'保存できませんでした。もう一度お試しください'}
+  $('fSave').disabled=false;
+});
+let delArm=false;
+$('fDel').addEventListener('click',async()=>{
+  if(!delArm){delArm=true;$('fDel').textContent='本当に削除？';setTimeout(()=>{delArm=false;$('fDel').textContent='削除'},3000);return}
+  delArm=false;$('fDel').textContent='削除';
+  try{await deleteEvent(editId);$('dlg').close();render()}catch(err){$('fErr').textContent='削除できませんでした'}
+});
+$('fCancel').onclick=()=>$('dlg').close();
+
+let draft=[];
+function drawMem(){
+  $('memFields').innerHTML=draft.map((m,i)=>`<div class="mrow" style="--c:${esc(m.c)}">
+    <div class="mtop"><input type="color" data-ci="${i}" value="${esc(m.c)}" aria-label="色"><input class="mb" data-bi="${i}" value="${esc(m.b||'')}" maxlength="2" placeholder="頭" aria-label="頭文字（1文字）"><input data-ni="${i}" value="${esc(m.name)}" maxlength="16" placeholder="項目名（例：舞香 仕事）" aria-label="項目名">${m.id==='other'?'':`<button type="button" class="mdel" data-del="${i}" aria-label="${esc(m.name)}を削除">削除</button>`}</div>
+    <label>予定名の候補<input data-pi="${i}" value="${esc(m.pre.join(', '))}" placeholder="例：歯医者, 小児科"></label></div>`).join('');
+}
+function readMem(){draft=draft.map((m,i)=>({...m,name:document.querySelector(`[data-ni="${i}"]`).value.trim(),b:first1(document.querySelector(`[data-bi="${i}"]`).value),c:document.querySelector(`[data-ci="${i}"]`).value,pre:words(document.querySelector(`[data-pi="${i}"]`).value)}))}
+function openMem(){draft=cats.map(m=>({...m,pre:[...m.pre],kw:[...m.kw]}));$('memErr').textContent='';drawMem();$('memDlg').showModal()}
+$('memFields').addEventListener('input',e=>{const n=e.target.closest('[data-ni]');if(!n)return;const i=n.dataset.ni,b=document.querySelector(`[data-bi="${i}"]`),prev=n.dataset.prev??(draft[i]?draft[i].name:'');
+  if(!b.value||b.value===first1(prev))b.value=first1(n.value);n.dataset.prev=n.value});
+$('memAdd').onclick=()=>{readMem();if(draft.length>=30){$('memErr').textContent='項目は30個までです';return}
+  const used=new Set(draft.map(m=>m.c));const c=PAL.find(x=>!used.has(x))||PAL[draft.length%PAL.length];
+  const at=draft.findIndex(m=>m.id==='other');draft.splice(at<0?draft.length:at,0,{id:'c'+Date.now().toString(36),isNew:true,b:'',name:'',c,pre:[],kw:[]});
+  drawMem();const ins=[...document.querySelectorAll('[data-ni]')].find(x=>!x.value);if(ins)ins.focus()};
+let memDelArm=-1;
+$('memFields').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=Number(b.dataset.del);
+  if(memDelArm!==i){memDelArm=i;b.textContent='本当に削除？';setTimeout(()=>{if(memDelArm===i){memDelArm=-1;b.textContent='削除'}},3000);return}
+  memDelArm=-1;readMem();draft.splice(i,1);drawMem();$('memErr').textContent='削除した項目の予定は「その他」として表示されます（保存で確定）'});
+$('memForm').addEventListener('submit',async e=>{
+  e.preventDefault();readMem();
+  if(draft.some(m=>!m.name)){$('memErr').textContent='項目名が空のものがあります';return}
+  cats=draft.map(({isNew,...m})=>!m.b&&m.id!=='other'?{...m,b:first1(m.name)}:m);draft=[];
+  try{await saveCats()}catch(err){$('memErr').textContent='保存できませんでした';return}
+  $('memDlg').close();render();
+});
+$('memCancel').onclick=()=>$('memDlg').close();
+
+// ---- events ----
+$('body').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;
+  if(b.dataset.d===sel){openDlg(null,sel);return}
+  sel=b.dataset.d;const d=parse(sel);if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render()});
+document.addEventListener('click',e=>{
+  if(e.target.closest('dialog'))return;
+  const it=e.target.closest('[data-e]');if(it){const ev=events.find(x=>x.id===it.dataset.e);if(ev)openDlg(ev);return}
+  const f=e.target.closest('[data-f]');if(f){const id=f.dataset.f;hidden.has(id)?hidden.delete(id):hidden.add(id);render();return}
+  if(e.target.id==='editMem')openMem();
+});
+$('tCal').onclick=()=>{tab='cal';render();scrollTo(0,0)};
+$('tList').onclick=()=>{tab='list';render();const t=$('lToday');if(t)t.scrollIntoView({block:'start'});else scrollTo(0,0)};
+$('tQuick').onclick=()=>openAdd(null);
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
+$('today').onclick=()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=ymd(n);render()};
+$('addDay').onclick=()=>openAdd(sel);
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select'))return;
+  if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+
+// ---- quick entry ----
+const z2h=s=>s.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[：]/g,':').replace(/[／]/g,'/');
+const WDI='日月火水木金土';
+let qItems=[];
+function resolveDate(m,d){
+  const vy=view.getFullYear(),vm=view.getMonth()+1;
+  let mo=m?Number(m):vm,y=vy;
+  if(m&&mo<vm-6)y++;if(m&&mo>vm+6)y--;
+  const dt=new Date(y,mo-1,Number(d));
+  return dt.getMonth()===mo-1&&dt.getDate()===Number(d)?ymd(dt):null;
+}
+function parseLine(raw){
+  let s=z2h(raw).trim();if(!s)return null;
+  let start='',end='',repeat='none',dates=[];
+  const tm=s.match(/(\d{1,2}):(\d{2})(?:\s*[-〜~ー－]\s*(\d{1,2}):(\d{2}))?/);
+  if(tm){start=pad(tm[1])+':'+tm[2];if(tm[3])end=pad(tm[3])+':'+tm[4];s=s.replace(tm[0],' ')}
+  const wk=s.match(/毎週\s*([日月火水木金土])(?:曜日?)?/);
+  if(wk){repeat='weekly';const w=WDI.indexOf(wk[1]);const d=new Date(view);while(d.getDay()!==w)d.setDate(d.getDate()+1);
+    const t=new Date();t.setHours(0,0,0,0);if(view<=t&&t<new Date(view.getFullYear(),view.getMonth()+1,1)){d.setTime(t.getTime());while(d.getDay()!==w)d.setDate(d.getDate()+1)}
+    dates=[ymd(d)];s=s.replace(wk[0],' ')}
+  const firstNum=s.search(/\d/);
+  let text=(firstNum>=0?s.slice(0,firstNum):s).replace(/[、,，・:：\s]+$/,'').trim();
+  if(!wk){
+    const re=/(?:(\d{1,2})\s*[\/月]\s*)?(\d{1,2})\s*日?(?:\s*[〜~\-ー－から]+\s*(?:(\d{1,2})\s*[\/月]\s*)?(\d{1,2})\s*日?)?/g;let m;
+    while((m=re.exec(s.slice(Math.max(firstNum,0))))){
+      if(m[0]==='')break;
+      const a=resolveDate(m[1],m[2]);
+      if(m[4]){const b=resolveDate(m[3]||m[1],m[4]);if(a&&b){for(let d=parse(a);ymd(d)<=b;d.setDate(d.getDate()+1))dates.push(ymd(d))}}
+      else if(a)dates.push(a);
+    }
+  }
+  dates=[...new Set(dates)].sort();
+  let cid='other',title='';
+  let best=0;for(const c of cats){for(const w of c.pre)if(w.length>best&&text.includes(w)){best=w.length;cid=c.id;title=w}for(const w of c.kw)if(w.length>best&&text.includes(w)){best=w.length;cid=c.id;title=c.pre.length===1?c.pre[0]:''}}
+  const clean=text.replace(/^(叶莉|心利|皓平|パパ|ママ)(ちゃん|くん)?\s*(の)?\s*/,'').trim();
+  if(!title)title=clean||cat(cid).pre[0]||'予定';
+  return{raw,cat:cid,title,dates,start,end,repeat};
+}
+const fmtD=ds=>{const d=parse(ds);return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`};
+let qCatSel=null,qPicked=new Set(),qView=null,times={},qDirtyTime=false;
+const tKey=t=>String(t).slice(0,40);
+function drawQuick(){
+  if(!cats.some(c=>c.id===qCatSel))qCatSel=cats[0].id;
+  if(!qView)qView=new Date(view);
+  $('qCat').innerHTML=cats.map(m=>`<label style="--c:${esc(m.c)}"><input type="radio" name="qcat" value="${esc(m.id)}"${m.id===qCatSel?' checked':''}><i></i>${esc(m.name)}</label>`).join('');
+  if(!$('qTitle').value.trim()){const c=cat(qCatSel);setTitle(c.pre[0]||c.name)}else drawPre();
+  drawQMini();
+}
+function drawPre(){
+  const c=cat(qCatSel),t=$('qTitle').value.trim();
+  $('qPre').innerHTML=c.pre.map(w=>{const tm=times[tKey(w)];return `<button type="button" data-qp="${esc(w)}" class="${w===t?'on':''}">${esc(w)}${tm&&tm.s?`<small>${esc(tm.s)}</small>`:''}</button>`}).join('');
+}
+function setTitle(t){$('qTitle').value=t;const tm=times[tKey(t)];if(!qDirtyTime){$('qStart').value=tm&&tm.s||'';$('qEnd').value=tm&&tm.e||''}drawPre()}
+function drawQMini(){
+  const y=qView.getFullYear(),m=qView.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),today=ymd(new Date());
+  let g=[...'日月火水木金土'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(first);
+  for(let i=1;i<=n;i++){const ds=y+'-'+pad(m+1)+'-'+pad(i);const has=eventsOn(ds,true).some(e=>cat(e.cat).id===qCatSel);
+    g+=`<button type="button" data-qd="${ds}" class="${qPicked.has(ds)?'on':''}${ds===today?' td':''}${has?' has':''}" aria-pressed="${qPicked.has(ds)}">${i}</button>`}
+  $('qMini').innerHTML=`<div class="mh"><button type="button" data-qm="-1" aria-label="前の月">‹</button>${y}年${m+1}月<button type="button" data-qm="1" aria-label="次の月">›</button></div><div class="mg">${g}</div>`;
+  const k=qPicked.size;
+  $('qCount').textContent=k?`${k}日選択中（${[...qPicked].sort().map(d=>{const x=parse(d);return (x.getMonth()+1)+'/'+x.getDate()}).join('・')}）`:'タップで何日でも選べます（点＝この項目の予定あり）';
+  $('qSave').disabled=!k;$('qSave').textContent=k?`${k}件を登録する`:'日付を選んでください';
+}
+function openAdd(date){
+  tab='quick';qPicked=new Set(date?[date]:[]);const d=parse(date||sel);qView=new Date(d.getFullYear(),d.getMonth(),1);
+  $('qHint').textContent='';render();scrollTo(0,0);
+}
+$('qCat').addEventListener('change',e=>{qCatSel=e.target.value;qDirtyTime=false;const c=cat(qCatSel);setTitle(c.pre[0]||c.name);drawQMini()});
+$('qPre').addEventListener('click',e=>{const b=e.target.closest('[data-qp]');if(b){qDirtyTime=false;setTitle(b.dataset.qp)}});
+$('qTitle').addEventListener('input',()=>drawPre());
+$('qTitle').addEventListener('change',()=>{const tm=times[tKey($('qTitle').value.trim())];if(tm&&!qDirtyTime){$('qStart').value=tm.s||'';$('qEnd').value=tm.e||''}});
+$('qStart').addEventListener('input',()=>{qDirtyTime=true;if($('qStart').value&&!$('qEnd').value){const[h,mi]=$('qStart').value.split(':').map(Number);$('qEnd').value=pad(Math.min(h+1,23))+':'+pad(mi)}});
+$('qEnd').addEventListener('input',()=>{qDirtyTime=true});
+$('qAllDay').onclick=()=>{$('qStart').value='';$('qEnd').value='';qDirtyTime=true};
+$('qMini').addEventListener('click',e=>{
+  const d=e.target.closest('[data-qd]');if(d){const v=d.dataset.qd;qPicked.has(v)?qPicked.delete(v):qPicked.add(v);$('qHint').textContent='';drawQMini();return}
+  const m=e.target.closest('[data-qm]');if(m){qView=new Date(qView.getFullYear(),qView.getMonth()+Number(m.dataset.qm),1);drawQMini()}
+});
+$('qSave').addEventListener('click',async()=>{
+  const dates=[...qPicked].sort();if(!dates.length)return;
+  const c=cat(qCatSel),title=$('qTitle').value.trim()||c.pre[0]||c.name,start=$('qStart').value,end=start?$('qEnd').value:'';
+  const rep=$('qRep').value,memo=$('qMemo').value.trim();
+  $('qSave').disabled=true;$('qSave').textContent='登録中…';
+  try{
+    for(const d of dates)await saveEvent({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title,date:d,start,end,cat:c.id,repeat:rep,until:'',memo,updatedAt:Date.now()});
+    const k=tKey(title),old=times[k]||{};
+    if(old.s!==start||old.e!==end){times[k]={s:start,e:end};saveTimes().catch(()=>{})}
+    sel=dates[0];qPicked=new Set();$('qMemo').value='';$('qRep').value='none';qDirtyTime=false;
+    $('qHint').textContent=`「${title}」を${dates.length}件登録しました。続けて入れられます`;drawQMini();
+  }catch(err){$('qHint').textContent=err?.code==='permission-denied'||err?.code==='invalid_argument'?'このカレンダーを編集する権限がありません':'登録できませんでした。もう一度お試しください';drawQMini()}
+});
+async function saveTimes(){if(db)await db.doc(TIMES_DOC).set({map:times});else{try{localStorage.setItem(LS+'.times',JSON.stringify(times))}catch(e){}}}
+try{times=JSON.parse(localStorage.getItem(LS+'.times')||'{}')||{}}catch(e){}
+
+// ---- start ----
+loadLocal();render();
+(()=>{
+  const cfg=window.FIREBASE_CONFIG;
+  if(!window.firebase||!cfg||!cfg.apiKey){$('status').textContent=!window.firebase?'Firebaseを読み込めませんでした。通信状態を確認して開き直してください':'config.js が見つかりません。calendarフォルダを家計簿と同じリポジトリに置いてください';return}
+  firebase.initializeApp(cfg);
+  const fs=firebase.firestore();
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  const auth=firebase.auth();
+  let started=false;
+  auth.onAuthStateChanged(u=>{
+    if(!u){$('login').hidden=false;return}
+    $('login').hidden=true;$('aEmail').textContent=u.email||'';
+    if(started)return;started=true;startData(fs);
+  });
+  $('loginForm').addEventListener('submit',async e=>{
+    e.preventDefault();$('l-err').textContent='';$('lBtn').disabled=true;
+    try{await auth.signInWithEmailAndPassword($('lEmail').value.trim(),$('lPass').value)}
+    catch(err){const c=err&&err.code||'';$('l-err').textContent=/network/.test(c)?'通信できませんでした':/too-many/.test(c)?'しばらく待ってからもう一度試してください':'メールアドレスかパスワードが違います'}
+    $('lBtn').disabled=false;
+  });
+  $('aOut').onclick=()=>auth.signOut().then(()=>location.reload());
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+function startData(fs){
+  const W=p=>new Promise((res,rej)=>{let late=false;const t=setTimeout(()=>{late=true;res()},1500);p.then(()=>{if(!late){clearTimeout(t);res()}},e=>{if(!late){clearTimeout(t);rej(e)}else $('status').textContent='保存できなかった予定があります。通信状態を確認してください'})});
+  db={collection:p=>{const c=fs.collection(p);return{onSnapshot:(n,e)=>c.onSnapshot(n,e),doc:id=>{const r=c.doc(id);return{set:d=>W(r.set(d)),delete:()=>W(r.delete())}}}},
+      doc:p=>{const r=fs.doc(p);return{set:d=>W(r.set(d)),onSnapshot:(n,e)=>r.onSnapshot(n,e)}}};
+  const timer=setTimeout(()=>{$('status').textContent='データに接続できません。通信状態を確認してください'},10000);
+  db.collection('cal_events').onSnapshot(snap=>{
+    events=snap.docs.map(s=>{const x=s.data()||{};const c=String(x.cat||'other');return{id:s.id,title:String(x.title||''),date:String(x.date||''),start:String(x.start||''),end:String(x.end||''),cat:c,repeat:String(x.repeat||'none'),until:String(x.until||''),memo:String(x.memo||'')}}).filter(e=>/^\d{4}-\d\d-\d\d$/.test(e.date));
+    if(!snap.metadata.fromCache){clearTimeout(timer);$('status').textContent='家族と共有中・自動で保存されます'}
+    render();
+  },err=>{clearTimeout(timer);$('status').textContent='データを読み込めませんでした'});
+  db.doc(TIMES_DOC).onSnapshot(s=>{const x=s.exists?s.data():null;if(x&&x.map&&typeof x.map==='object'){const o={};for(const[k,v]of Object.entries(x.map))if(v&&typeof v==='object')o[tKey(k)]={s:/^\d\d:\d\d$/.test(v.s)?v.s:'',e:/^\d\d:\d\d$/.test(v.e)?v.e:''};times=o;if(tab==='quick')drawPre()}},()=>{});
+  db.doc('cal_settings/cats').onSnapshot(s=>{const x=s.exists?s.data():null;if(x&&Array.isArray(x.list)){mergeCats(x.list,x.v);render()}},()=>{});
+}
+}
+</script>
+</body>
+</html>
