@@ -148,6 +148,20 @@ input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radiu
 .erow .tt b{display:block}
 .erow .tt small{color:var(--mute);font-size:12px}
 .lday.past{opacity:.5}
+.lbar{padding:12px 14px 0;display:grid;gap:8px;justify-items:end}
+.lbar.sel{justify-items:stretch}
+.lbar p{margin:0;font-size:13px;color:var(--mute)}
+.lbar .presets button{display:inline-flex;align-items:center;border-style:solid}
+.erow.pick{grid-template-columns:28px 5.2em minmax(0,1fr)}
+.ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.erow.on{background:color-mix(in srgb,var(--sun) 10%,transparent)}
+.erow.on .ck{background:var(--sun);border-color:var(--sun)}
+.erow.on .ck::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.delbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:7;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08);padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.delbar span{font-size:14px;font-weight:700}
+.dacts{display:flex;gap:8px}
+.delgo{border:0;background:var(--sun);color:#fff;font-weight:700;border-radius:22px;height:44px;padding:0 18px}
+.delgo:disabled{opacity:.4}
 .qp{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .qp li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--c) 12%,transparent);border-left:4px solid var(--c);font-size:14px}
 .qp li b{white-space:nowrap}
@@ -217,6 +231,7 @@ body:not(.q) .quick{display:none}
   <p class="status" id="status">読み込み中…</p>
   <div class="status acct"><span id="aEmail"></span><button id="aOut">ログアウト</button></div>
 </main>
+<div class="delbar" id="delBar" hidden><span id="delInfo"></span><div class="dacts"><button class="ghost" id="delCancel">やめる</button><button class="delgo" id="delGo" disabled>削除</button></div></div>
 <nav class="btm" role="tablist">
   <button role="tab" id="tCal" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>カレンダー</button>
   <button role="tab" id="tList" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>一覧</button>
@@ -355,6 +370,7 @@ function render(){
   $('title').innerHTML=view.getFullYear()+'年 '+(view.getMonth()+1)+'月<small>家族カレンダー</small>';
   $('tCal').setAttribute('aria-selected',tab==='cal');$('tList').setAttribute('aria-selected',tab==='list');$('tQuick').setAttribute('aria-selected',tab==='quick');document.body.classList.toggle('q',tab==='quick');
   const today=ymd(new Date());
+  $('delBar').hidden=true;
   if(tab==='quick'){drawQuick();return}
   if(tab==='cal'){
     const first=new Date(view.getFullYear(),view.getMonth(),1);
@@ -376,10 +392,17 @@ function render(){
     for(const d of monthDays()){
       const ds=ymd(d),l=eventsOn(ds);if(!l.length)continue;const w=d.getDay();
       h+=`<div class="lday${w===0?' su':w===6?' sa':''}${ds===today?' today':''}${ds<today?' past':''}" ${ds===today?'id="lToday"':''}><div class="dd">${d.getDate()}<small>${WD[w]}${ds===today?' 今日':''}</small></div><div>`+
-        l.map(e=>`<button class="erow" data-e="${esc(e.id)}"><span class="tm${e.start?'':' ad'}">${esc(timeTxt(e))}</span><span class="tt" style="--c:${esc(cat(e.cat).c)}"><b>${bd(cat(e.cat))}${esc(e.title)}</b><small>${esc(cat(e.cat).name)}${e.memo?' ・ '+esc(e.memo):''}</small></span></button>`).join('')+'</div></div>';
+        l.map(e=>`<button class="erow${selMode?' pick':''}${delSel.has(e.id)?' on':''}" data-e="${esc(e.id)}">${selMode?'<span class="ck" aria-hidden="true"></span>':''}<span class="tm${e.start?'':' ad'}">${esc(timeTxt(e))}</span><span class="tt" style="--c:${esc(cat(e.cat).c)}"><b>${bd(cat(e.cat))}${esc(e.title)}</b><small>${esc(cat(e.cat).name)}${e.memo?' ・ '+esc(e.memo):''}</small></span></button>`).join('')+'</div></div>';
     }
-    $('body').innerHTML='<div class="listv">'+(h||'<p class="empty">この月の予定はまだありません。下の「予定を追加」から入れられます。</p>')+'</div>';
+    let bar='';
+    if(h&&!selMode)bar='<div class="lbar"><button class="ghost" id="selOn">まとめて削除</button></div>';
+    if(selMode){const ids=new Set();for(const d of monthDays())for(const e of eventsOn(ymd(d)))ids.add(e.id);
+      const cs=cats.filter(c=>[...ids].some(id=>{const e=events.find(x=>x.id===id);return e&&cat(e.cat).id===c.id}));
+      bar=`<div class="lbar sel"><p>消したい予定をタップ。項目ごとにまとめて選ぶこともできます</p><div class="presets">${cs.map(c=>`<button type="button" data-sc="${esc(c.id)}" style="--c:${esc(c.c)}">${bd(c)}${esc(c.name)}</button>`).join('')}<button type="button" data-sc="*">この月の全部</button><button type="button" data-sc="-">選択を解除</button></div></div>`}
+    $('body').innerHTML=bar+'<div class="listv">'+(h||'<p class="empty">この月の予定はまだありません。下の「予定を追加」から入れられます。</p>')+'</div>';
   }
+  const n=delSel.size,has=selMode&&tab==='list';$('delBar').hidden=!has;
+  if(has){const rp=[...delSel].some(id=>{const e=events.find(x=>x.id===id);return e&&e.repeat&&e.repeat!=='none'});$('delInfo').textContent=n?`${n}件を選択中${rp?'（くり返し予定は全部の回が消えます）':''}`:'まだ選ばれていません';$('delGo').disabled=!n;$('delGo').textContent=delArm2?'本当に削除する？':`${n}件を削除`}
   // tally: number of days per category this month
   const days=monthDays().map(ymd);
   $('tally').innerHTML=cats.filter(c=>c.id!=='other'||events.some(e=>cat(e.cat).id==='other')).map(c=>{
@@ -480,13 +503,18 @@ $('body').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!
   sel=b.dataset.d;const d=parse(sel);if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render()});
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
+  if(e.target.id==='selOn'){selMode=true;delSel=new Set();delArm2=false;render();return}
+  if(selMode&&tab==='list'){
+    const sc=e.target.closest('[data-sc]');if(sc){const v=sc.dataset.sc;if(v==='-')delSel=new Set();else for(const d of monthDays())for(const ev of eventsOn(ymd(d)))if(v==='*'||cat(ev.cat).id===v)delSel.add(ev.id);delArm2=false;render();return}
+    const r=e.target.closest('.listv [data-e]');if(r){const id=r.dataset.e;delSel.has(id)?delSel.delete(id):delSel.add(id);delArm2=false;render();return}
+  }
   const it=e.target.closest('[data-e]');if(it){const ev=events.find(x=>x.id===it.dataset.e);if(ev)openDlg(ev);return}
   const f=e.target.closest('[data-f]');if(f){const id=f.dataset.f;hidden.has(id)?hidden.delete(id):hidden.add(id);render();return}
   if(e.target.id==='editMem')openMem();
 });
-$('tCal').onclick=()=>{tab='cal';render();scrollTo(0,0)};
-$('tList').onclick=()=>{tab='list';render();const t=$('lToday');if(t)t.scrollIntoView({block:'start'});else scrollTo(0,0)};
-$('tQuick').onclick=()=>openAdd(null);
+$('tCal').onclick=()=>{selMode=false;tab='cal';render();scrollTo(0,0)};
+$('tList').onclick=()=>{selMode=false;tab='list';render();const t=$('lToday');if(t)t.scrollIntoView({block:'start'});else scrollTo(0,0)};
+$('tQuick').onclick=()=>{selMode=false;openAdd(null)};
 $('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
 $('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
 $('today').onclick=()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=ymd(n);render()};
@@ -533,6 +561,7 @@ function parseLine(raw){
   return{raw,cat:cid,title,dates,start,end,repeat};
 }
 const fmtD=ds=>{const d=parse(ds);return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`};
+let selMode=false,delSel=new Set(),delArm2=false;
 let qCatSel=null,qPicked=new Set(),qView=null,times={},qDirtyTime=false;
 const tKey=t=>String(t).slice(0,40);
 function drawQuick(){
@@ -588,6 +617,15 @@ $('qSave').addEventListener('click',async()=>{
 async function saveTimes(){if(db)await db.doc(TIMES_DOC).set({map:times});else{try{localStorage.setItem(LS+'.times',JSON.stringify(times))}catch(e){}}}
 try{times=JSON.parse(localStorage.getItem(LS+'.times')||'{}')||{}}catch(e){}
 
+$('delCancel').onclick=()=>{selMode=false;delSel=new Set();delArm2=false;render()};
+$('delGo').onclick=async()=>{
+  if(!delSel.size)return;
+  if(!delArm2){delArm2=true;render();setTimeout(()=>{if(delArm2){delArm2=false;render()}},4000);return}
+  delArm2=false;const ids=[...delSel];$('delGo').disabled=true;$('delGo').textContent='削除中…';
+  let ok=0;for(const id of ids){try{await deleteEvent(id);ok++}catch(err){}}
+  selMode=false;delSel=new Set();render();
+  $('status').textContent=ok===ids.length?`${ok}件を削除しました`:`${ids.length-ok}件を削除できませんでした`;
+};
 // ---- start ----
 loadLocal();render();
 (()=>{
