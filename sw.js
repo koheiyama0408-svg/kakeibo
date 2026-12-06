@@ -1,5 +1,5 @@
 // オフラインでも画面を開けるようにするための仕組み（記録データはFirebase側が端末に保存します）
-const CACHE = "kakeibo-v1";
+const CACHE = "kakeibo-v2";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

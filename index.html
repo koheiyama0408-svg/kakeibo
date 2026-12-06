@@ -121,8 +121,6 @@ h2{font-family:var(--f-display);font-size:16px;font-weight:600;margin:0;letter-s
 .frow .nm{display:flex;flex-direction:column;min-width:0}
 .frow .nm span{overflow-wrap:anywhere}
 .frow > span:nth-child(2){font-family:var(--f-num);font-size:18px;text-align:right}
-.pay{font-size:11px;color:var(--muted);align-self:flex-start}
-.pay.card{color:var(--gold)}
 .frow .x{border:0;background:transparent;color:var(--muted);padding:6px 8px;border-radius:8px}
 .addrow{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
 .addrow .full{grid-column:1/-1}
@@ -269,6 +267,12 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
 .login .row input,.acct input{font-family:var(--f-body)!important;font-size:15px!important}
 .login .row span{white-space:nowrap}
 #l-err{color:var(--out);min-height:1.8em}
+.hnet{display:flex;flex-direction:column;gap:2px}
+.hnet .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#hNet{font-family:var(--f-num);font-size:30px;font-weight:500}
+.frow input.fn,.frow input.fa{border-bottom:1px solid var(--line);padding:6px 2px}
+.frow input.fa{font-family:var(--f-num);font-size:18px;text-align:right;width:6.5em}
+.tx.fixed .amt{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -284,10 +288,11 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
       <div class="bar" id="topBarWrap"><i id="topBar" style="width:0%"></i></div>
       <span class="sub" id="topNote"></span>
     </section>
-    <div id="billBox" hidden style="display:flex;flex-direction:column;gap:8px">
-      <div class="sec-h"><h2>カードの引き落とし予定</h2></div>
-      <div class="group" id="bills"></div>
-    </div>
+    <div class="sec-h"><h2>今月の収支</h2></div>
+    <div class="group"><div class="hnet">
+      <div class="row"><span class="label">収入 − 使った額 − 固定費</span><b id="hNet" class="num">¥0</b></div>
+      <div class="note num" id="hSub"></div>
+    </div></div>
     <div class="sec-h"><h2>最近の記録</h2><button class="link" id="seeAll">すべて見る</button></div>
     <div class="group" id="recent"></div>
   </section>
@@ -297,12 +302,9 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
     <header class="lt"><span class="eyebrow">わが家の家計簿</span><h1>明細</h1></header>
     <div class="mnav"><button id="mPrev" aria-label="前の月">‹</button><h2 id="mLabel"></h2><button id="mNext" aria-label="次の月">›</button></div>
     <div class="sum num">
-      <div class="wide"><span class="label">使った額（予算の対象）</span><b id="sOut">¥0</b><span class="subl" id="sOutSub"></span><span class="subl" id="sBud"></span></div>
-      <div class="flowh"><span class="label">お金の出入り（口座から実際に動く額）</span></div>
+      <div class="wide"><span class="label">使った額（予算の対象）</span><b id="sOut">¥0</b><span class="subl" id="sBud"></span></div>
       <div><span class="label">収入</span><b class="c-in" id="sIn">¥0</b></div>
-      <div><span class="label">現金などで使った額</span><b class="c-out" id="sCash">¥0</b></div>
-      <div><span class="label">固定費（口座・振込）</span><b class="c-out" id="sFix">¥0</b></div>
-      <div><span class="label">カード引き落とし</span><b class="c-out" id="sCard">¥0</b><span class="subl" id="sCardSub"></span></div>
+      <div><span class="label">固定費（1日に引き落とし）</span><b class="c-out" id="sFix">¥0</b></div>
       <div class="total"><span class="label" id="sNetL">この月の収支</span><b id="sNet">¥0</b></div>
     </div>
     <div id="catPanel" style="display:flex;flex-direction:column;gap:8px">
@@ -319,7 +321,7 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
     <div class="group"><div class="chartwrap" id="flowChart"></div></div>
     <div class="sec-h"><h2>月ごとのプラス・マイナス</h2></div>
     <div class="group" id="flowList"></div>
-    <p class="foot">収支は「口座から実際に動いた額」で計算します。収入 − 現金などで使った額 − 口座の固定費 − その月のカード引き落とし。カード払いは引き落とし月に数えます。固定費は今の設定の金額で計算します。月をタップすると明細が開きます。</p>
+    <p class="foot">収支 ＝ 収入 − 使った額 − 固定費。固定費は毎月1日に、その月の設定額を引きます。月をタップすると明細が開きます。</p>
   </section>
 
   <!-- 設定 -->
@@ -338,37 +340,17 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
     </div>
     <p class="foot">食費・日用品など、固定費以外に使う1か月の上限です。ホームの「あと使える額」はここから計算します。</p>
 
-    <div class="sec-h"><span class="label">クレジットカード</span></div>
-    <div class="group">
-      <div id="cardList"></div>
-      <div class="addrow">
-        <input type="text" id="k-name" placeholder="カード名（例：楽天カード）" maxlength="20" class="full">
-        <label class="sel"><span class="label">締め日</span><select id="k-close"></select></label>
-        <label class="sel"><span class="label">引き落とし</span><span class="pair"><select id="k-off"><option value="1">翌月</option><option value="2">翌々月</option></select><select id="k-pay"></select></span></label>
-        <button class="btn ghost full" id="kAdd">カードを追加</button>
-      </div>
-    </div>
-    <p class="foot">カード番号は入れず、見分けがつく名前だけにしてください。締め日と引き落とし日は、カード会社の明細やアプリで確認できます。</p>
-
     <div class="sec-h"><span class="label">固定費（毎月）</span></div>
     <div class="group">
       <div id="fixList"></div>
       <div class="addrow">
         <input type="text" id="f-fname" placeholder="項目名（例：携帯代）" maxlength="30">
         <input type="number" id="f-famt" inputmode="numeric" min="0" placeholder="金額">
-        <div class="full fpay"><span class="label">支払い方法</span>
-          <div class="seg seg3" id="f-pseg" role="group" aria-label="支払い方法">
-            <button data-p="bank" aria-pressed="true">口座引き落とし</button><button data-p="card" aria-pressed="false">クレジット</button><button data-p="cash" aria-pressed="false">振込・現金</button>
-          </div>
-          <select id="f-fcard" aria-label="支払うカード" hidden></select>
-          <p class="note" id="f-nocard" hidden>カードがまだ登録されていません。<button class="link" id="f-gocard">上の「クレジットカード」で登録する</button></p>
-        </div>
         <button class="btn ghost full" id="fAdd">固定費を追加</button>
       </div>
       <div class="row num"><span>合計</span><b id="fixTotal" style="font-family:var(--f-num);font-size:20px;font-weight:500">¥0</b></div>
-      <div class="brk num" id="fixBreak" hidden></div>
     </div>
-    <p class="foot">カード払いの固定費は、そのカードの引き落とし予定と、引き落とし月の収支に含めます。登録済みの固定費も、名前の下の支払い方法をタップすると変えられます。</p>
+    <p class="foot">固定費は毎月1日に引かれます。名前と金額は欄を直接書き換えられます。変更は今月の分から反映され、先月以前の収支は変わりません。</p>
     <button class="btn" id="setSave" disabled>予算・固定費を保存</button>
 
     <div class="sec-h"><span class="label">支出・収入の項目</span></div>
@@ -400,7 +382,6 @@ svg.ci{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;str
       <button id="t-out" class="out" aria-pressed="true">支出</button>
       <button id="t-in" class="in" aria-pressed="false">収入</button>
     </div>
-    <div class="payrow" id="payRow" role="group" aria-label="支払い方法"></div>
     <div class="amount out empty" id="amountBox"><span class="yen">¥</span><span class="v num" id="amountV">0</span></div>
     <div class="chips" id="chips"></div>
     <details class="more" id="more">
@@ -472,56 +453,22 @@ const S = {
   cats:null, catType:"out", catDraft:null
 };
 const DEF_CATS = {out:CATS.out.map(([n,i])=>({n,i})), in:CATS.in.map(([n,i])=>({n,i}))};
-S.cats = DEF_CATS; S.cards=[]; S.cardTx=[]; S.vCardTx=[]; S.hist=[]; S.kArmed=null;
-S.pay = (()=>{ try{ return localStorage.getItem("kakeibo.pay")||"cash"; }catch(e){ return "cash"; } })();
+S.cats = DEF_CATS; S.hist=[]; S.fixLogs={}; S.cfgReady=false; S.logsReady=false;
 const cleanCats = arr => Array.isArray(arr) ? arr.filter(c=>c&&typeof c.n==="string"&&c.n.trim()).map(c=>({n:c.n.trim().slice(0,10),i:typeof c.i==="string"?c.i.slice(0,4):""})) : [];
 
 /* ---------- 表示 ---------- */
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>t.hidden=true,2400); }
 function banner(msg){ const b=$("banner"); b.textContent=msg||""; b.hidden=!msg; }
-const PAY = {bank:"口座引き落とし", card:"クレジットカード", cash:"振込・現金"};
-const CARD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 9.5h18M6.5 15h4"/></svg>';
-const cardOf = id => S.cards.find(c=>c.id===id);
-const cardOfFixed = f => f.pay==="card" ? (cardOf(f.cardId) || S.cards.find(c=>c.name===f.card)) : null;
-const payLabel = f => { if(f.pay!=="card") return PAY[f.pay] || "支払い方法 未設定"; const c=cardOfFixed(f); return "カード・" + (c ? c.name : (f.card||"未登録のカード")); };
-const lastDay = (y,m) => new Date(y,m,0).getDate();           /* m: 1-12 */
-const dstr = (y,m,d) => y+"-"+pad2(m)+"-"+pad2(d);
 const addM = (y,m,k) => { const t=y*12+(m-1)+k; return [Math.floor(t/12), t%12+1]; };
-const closeOf = (c,y,m) => dstr(y,m,Math.min(c.close,lastDay(y,m)));
-const cardRule = c => (c.close>=31?"月末":c.close+"日")+"締め・"+(c.off===2?"翌々月":"翌月")+(c.pay>=31?"末日":c.pay+"日")+"払い";
-/* カードの請求（締め日ごと）を、支払日が今日以降のものから2件 */
-function statements(c){
-  const t=today(); const [ny,nm]=S.curMonth.split("-").map(Number); const out=[];
-  for(let k=-4;k<=2;k++){
-    const [y,m]=addM(ny,nm,k), [py,pm]=addM(y,m,-1), [qy,qm]=addM(y,m,c.off||1);
-    const end=closeOf(c,y,m), start=closeOf(c,py,pm), payDate=dstr(qy,qm,Math.min(c.pay,lastDay(qy,qm)));
-    if(payDate<t) continue;
-    out.push({start,end,payDate,closed:t>end});
-  }
-  return out.slice(0,2);
-}
-function stmtFor(c, m){
-  const [y,mo]=m.split("-").map(Number), [cy,cm]=addM(y,mo,-(c.off||1)), [py,pm]=addM(cy,cm,-1);
-  return {start:closeOf(c,py,pm), end:closeOf(c,cy,cm), payDate:dstr(y,mo,Math.min(c.pay,lastDay(y,mo)))};
-}
-function billAmount(c, st, txs){
-  const tx=(txs||S.cardTx).filter(x=>x.pay===c.id && x.type==="out" && x.date>st.start && x.date<=st.end).reduce((a,x)=>a+x.amount,0);
-  const fx=(S.cfg.fixed||[]).filter(f=>{ const k=cardOfFixed(f); return k && k.id===c.id; }).reduce((a,f)=>a+(Number(f.amount)||0),0);
-  return {tx,fx,total:tx+fx};
-}
-const nextDay = d => { const t=new Date(d+"T00:00:00"); t.setDate(t.getDate()+1); return ymd(t); };
-const md = d => Number(d.slice(5,7))+"/"+Number(d.slice(8));
-function renderBills(){
-  $("billBox").hidden = !S.cards.length;
-  if(!S.cards.length) return;
-  $("bills").innerHTML = S.cards.map(c=>{
-    const [a,b]=statements(c); if(!a) return "";
-    const A=billAmount(c,a), B=b?billAmount(c,b):null;
-    return `<div class="bill"><span class="ico">${CARD_SVG}</span>
-      <span class="nm"><b>${esc(c.name)}</b><span>${md(a.payDate)} 引き落とし<span class="stat${a.closed?" fix":""}">${a.closed?"確定":"集計中"}</span></span>
-      <span>${md(nextDay(a.start))}〜${md(a.end)}の利用${A.fx?"＋固定費 "+yen(A.fx):""}</span></span>
-      <span class="amt num"><b>${yen(A.total)}</b>${B?`<span>次回 ${md(b.payDate)} ${yen(B.total)}</span>`:""}</span></div>`;
-  }).join("");
+const sumFixed = arr => (arr||[]).reduce((a,f)=>a+(Number(f.amount)||0),0);
+/* その月の固定費：1日時点で記録した内容。記録がない過去の月は、そのあと最初に記録された内容を使う */
+function fixedFor(m){
+  if(m>S.curMonth) return {items:[],total:0};
+  if(S.fixLogs[m]) return S.fixLogs[m];
+  if(m===S.curMonth) return {items:S.cfg.fixed||[], total:sumFixed(S.cfg.fixed)};
+  const later=Object.keys(S.fixLogs).filter(k=>k>m).sort()[0];
+  if(later) return S.fixLogs[later];
+  return {items:S.cfg.fixed||[], total:sumFixed(S.cfg.fixed)};
 }
 const fixedTotal = cfg => (cfg.fixed||[]).reduce((a,f)=>a+(Number(f.amount)||0),0);
 
@@ -533,6 +480,9 @@ function renderTop(){
   $("homeTitle").textContent = Number(S.curMonth.slice(5)) + "月";
   $("topMonth").textContent = "残り " + daysLeft + " 日";
   renderRecent();
+  { const f=monthFlow(S.curMonth, S.cur.map(t=>({...t,month:S.curMonth})));
+    $("hNet").textContent=(f.net<0?"−":"+")+yen(Math.abs(f.net)); $("hNet").className="num "+(f.net<0?"c-out":"c-in");
+    $("hSub").textContent="収入 "+yen(f.inc)+"　使った額 "+yen(f.out)+"　固定費 "+yen(f.fix); }
   $("topSpent").textContent = "使った額 " + yen(spent);
   if (b > 0){
     const rem = b - spent;
@@ -574,6 +524,7 @@ const ICONS = {
   cafe:'<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5c0 1-1 1.5-1 2.5M12.5 3.5c0 1-1 1.5-1 2.5"/>',
   saving:'<ellipse cx="12" cy="7" rx="7" ry="2.5"/><path d="M5 7v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V7M5 12v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"/>',
   other:'<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  fixed:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4M8 14h3"/>',
   generic:'<rect x="5" y="5" width="14" height="14" rx="4"/><path d="M9.5 12h5"/>'
 };
 const ICON_RULES = [
@@ -590,7 +541,7 @@ const catIcon = (n, emo) => emo ? `<span class="emo" aria-hidden="true">${esc(em
 const emoFor = t => ((S.cats&&S.cats[t.type])||[]).find(c=>c.n===t.cat)?.i || "";
 function txRow(t, del){
   const p=S.profiles[t.by]; const av=p?`<img src="${esc(p.avatarUrl)}" alt="" title="${esc(p.name||"")}">`:"";
-  return `<div class="tx"><span class="cat">${catIcon(t.cat,emoFor(t))}<span>${esc(t.cat)}</span></span><span class="memo">${av}${t.pay&&t.pay!=="cash"?`<span class="ctag">${esc((cardOf(t.pay)||{name:"カード"}).name)}</span>`:""}${esc(t.memo||"")}</span>
+  return `<div class="tx"><span class="cat">${catIcon(t.cat,emoFor(t))}<span>${esc(t.cat)}</span></span><span class="memo">${av}${esc(t.memo||"")}</span>
     <span class="amt num ${t.type==="in"?"c-in":"c-out"}">${t.type==="in"?"+":""}${yen(t.amount)}</span>${del||"<span></span>"}</div>`;
 }
 async function renderRecent(){
@@ -600,16 +551,7 @@ async function renderRecent(){
   if(S.user && ids.length){ try{ Object.assign(S.profiles, await S.user.profiles(ids)); }catch(e){} }
   $("recent").innerHTML=r.map(t=>`<div><div class="label" style="margin-bottom:2px">${Number(t.date.slice(5,7))}/${Number(t.date.slice(8))}</div>${txRow(t)}</div>`).join("");
 }
-function renderPayRow(){
-  const r=$("payRow");
-  if(S.type!=="out" || !S.cards.length){ r.hidden=true; return; }
-  if(S.pay!=="cash" && !cardOf(S.pay)) S.pay="cash";
-  r.hidden=false;
-  r.innerHTML=`<button data-pay="cash" aria-pressed="${S.pay==="cash"}">現金・その他</button>`+
-    S.cards.map(c=>`<button data-pay="${esc(c.id)}" aria-pressed="${S.pay===c.id}">${CARD_SVG}${esc(c.name)}</button>`).join("");
-}
 function renderInput(){
-  renderPayRow();
   $("t-out").setAttribute("aria-pressed", S.type==="out");
   $("t-in").setAttribute("aria-pressed", S.type==="in");
   const box=$("amountBox"); box.className="amount "+S.type+(S.amt?"":" empty");
@@ -625,21 +567,13 @@ async function renderList(){
   $("mLabel").textContent = mLabel(m);
   const inc = v.filter(t=>t.type==="in").reduce((a,t)=>a+t.amount,0);
   const out = v.filter(t=>t.type==="out").reduce((a,t)=>a+t.amount,0);
-  const cashOut = v.filter(t=>t.type==="out" && (!t.pay || t.pay==="cash" || !cardOf(t.pay))).reduce((a,t)=>a+t.amount,0);
-  const fixBank = (S.cfg.fixed||[]).filter(f=>!cardOfFixed(f)).reduce((a,f)=>a+(Number(f.amount)||0),0);
-  const ctx = S.viewMonth===S.curMonth ? S.cardTx : S.vCardTx;
-  const bills = S.cards.map(c=>{ const st=stmtFor(c,m); return {c,st,amt:billAmount(c,st,ctx).total}; }).filter(x=>x.amt>0);
-  const cardBill = bills.reduce((a,x)=>a+x.amt,0);
-  const pending = bills.some(x=>x.st.payDate>today());
-  const net = inc - cashOut - fixBank - cardBill;
+  const fx = fixedFor(m);
+  const net = inc - out - fx.total;
   $("sOut").textContent=yen(out);
-  $("sOutSub").textContent = out-cashOut>0 ? "うちカード払い "+yen(out-cashOut)+"（引き落としは後の月）" : "";
   const b = Number(S.cfg.budget)||0;
   $("sBud").textContent = b ? (out<=b ? "予算 "+yen(b)+" のうち 残り "+yen(b-out) : "予算 "+yen(b)+" を "+yen(out-b)+" 超過") : "";
-  $("sIn").textContent=yen(inc); $("sCash").textContent=yen(cashOut); $("sFix").textContent=yen(fixBank);
-  $("sCard").textContent=yen(cardBill);
-  $("sCardSub").textContent = bills.map(x=>md(x.st.payDate)+" "+x.c.name+" "+yen(x.amt)+(x.st.payDate>today()?"（予定）":"")).join(" / ");
-  $("sNetL").textContent = pending ? "この月の収支（予定を含む）" : "この月の収支";
+  $("sIn").textContent=yen(inc); $("sFix").textContent=yen(fx.total);
+  $("sNetL").textContent = m===S.curMonth ? "この月の収支（途中）" : "この月の収支";
   $("sNet").textContent=(net<0?"−":"+")+yen(Math.abs(net)); $("sNet").className = net<0?"c-out":"c-in";
 
   const byCat = {}; v.filter(t=>t.type==="out").forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amount);
@@ -647,50 +581,42 @@ async function renderList(){
   $("catPanel").hidden = !rows.length;
   $("cats").innerHTML = rows.map(([c,a])=>`<div class="cbar num"><span>${esc(c)}</span><span class="t"><i style="width:${a/max*100}%"></i></span><span>${yen(a)}</span></div>`).join("");
 
-  if (!v.length){
+  const fixRow = fx.total>0 ? {fixed:true,date:m+"-01",at:-1,type:"out",cat:"固定費",amount:fx.total,memo:(fx.items||[]).map(f=>f.name).join("・")} : null;
+  if (!v.length && !fixRow){
     $("list").innerHTML = `<div class="empty"><strong>${mLabel(m)}の記録はまだありません</strong>「入力」タブで金額とカテゴリを選ぶと、ここに日付ごとに並びます。</div>`;
     return;
   }
   const ids=[...new Set(v.map(t=>t.by).filter(Boolean))];
   if (S.user && ids.length){ try{ Object.assign(S.profiles, await S.user.profiles(ids)); }catch(e){} }
-  const sorted=[...v].sort((a,b)=> b.date.localeCompare(a.date) || (b.at||0)-(a.at||0));
+  const sorted=[...v, ...(fixRow?[fixRow]:[])].sort((a,b)=> b.date.localeCompare(a.date) || (b.at||0)-(a.at||0));
   const days={}; sorted.forEach(t=>(days[t.date]=days[t.date]||[]).push(t));
   const wd="日月火水木金土";
   $("list").innerHTML = Object.entries(days).map(([d,ts])=>{
     const dt=new Date(d+"T00:00:00");
     return `<div class="day"><h3>${dt.getMonth()+1}/${dt.getDate()}（${wd[dt.getDay()]}）</h3>`+ts.map(t=>{
+      if(t.fixed) return `<div class="tx fixed"><span class="cat"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${ICONS.fixed}</svg><span>固定費</span></span><span class="memo">${esc(t.memo)}</span><span class="amt num">${yen(t.amount)}</span><span></span></div>`;
       const p=S.profiles[t.by]; const av=p?`<img src="${esc(p.avatarUrl)}" alt="" title="${esc(p.name||"")}">`:"";
-      return `<div class="tx"><span class="cat">${catIcon(t.cat,emoFor(t))}<span>${esc(t.cat)}</span></span><span class="memo">${av}${t.pay&&t.pay!=="cash"?`<span class="ctag">${esc((cardOf(t.pay)||{name:"カード"}).name)}</span>`:""}${esc(t.memo||"")}</span>
+      return `<div class="tx"><span class="cat">${catIcon(t.cat,emoFor(t))}<span>${esc(t.cat)}</span></span><span class="memo">${av}${esc(t.memo||"")}</span>
         <span class="amt num ${t.type==="in"?"c-in":"c-out"}">${t.type==="in"?"+":""}${yen(t.amount)}</span>
         ${S.readOnly?"":`<button class="del${S.armed===t.id?" arm":""}" data-del="${esc(t.id)}" aria-label="削除">${S.armed===t.id?"削除":"✕"}</button>`}</div>`;
     }).join("")+`</div>`;
   }).join("");
 }
 
-function renderCards(){
-  $("cardList").innerHTML = S.cards.length ? S.cards.map(c=>`<div class="frow"><span class="nm"><span>${esc(c.name)}</span><span class="pay">${cardRule(c)}</span></span><span></span>
-    ${S.readOnly?"<span></span>":`<button class="x" data-kdel="${esc(c.id)}" aria-label="${esc(c.name)}を削除" ${S.kArmed===c.id?'style="background:var(--out);color:#fff"':""}>${S.kArmed===c.id?"削除":"✕"}</button>`}</div>`).join("")
-    : `<p class="note">まだ登録がありません。登録すると、記録するときにカードを選べて、ホームに引き落とし予定が出ます。</p>`;
-  const sel=$("f-fcard"), cur=sel.value;
-  sel.innerHTML=S.cards.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
-  if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
-  renderFpay();
-  ["k-name","k-close","k-off","k-pay","kAdd"].forEach(id=>$(id).disabled=S.readOnly);
-}
 function renderSettings(){
-  renderCards();
   const c = S.draft || S.cfg;
   if (!S.dirty) $("f-budget").value = c.budget ? c.budget : "";
-  $("fixList").innerHTML = (c.fixed||[]).length ? c.fixed.map((f,i)=>`<div class="frow num"><span class="nm"><span>${esc(f.name)}</span>${fixPaySelect(f,i)}</span><span style="text-align:right">${yen(f.amount)}</span><button class="x" data-fx="${i}" aria-label="${esc(f.name)}を削除">✕</button></div>`).join("")
+  const ro = S.readOnly?"disabled":"";
+  const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest("#fixList") ? document.activeElement.id : null;
+  $("fixList").innerHTML = (c.fixed||[]).length ? c.fixed.map((f,i)=>`<div class="frow num">
+      <input type="text" class="fn" id="fx-n-${i}" data-fxi="${i}" data-fxf="name" value="${esc(f.name)}" maxlength="30" aria-label="固定費の名前" ${ro}>
+      <input type="number" class="fa" id="fx-a-${i}" data-fxi="${i}" data-fxf="amount" value="${Number(f.amount)||0}" inputmode="numeric" min="0" aria-label="${esc(f.name)}の金額" ${ro}>
+      <button class="x" data-fx="${i}" aria-label="${esc(f.name)}を削除" ${ro}>✕</button></div>`).join("")
     : `<p class="note">まだ登録がありません。下の欄から追加してください。</p>`;
+  if(keep && $(keep)) $(keep).focus();
   $("fixTotal").textContent = yen(fixedTotal(c));
-  const grp = {}; (c.fixed||[]).forEach(f=>{ const k=payLabel(f); grp[k]=(grp[k]||0)+(Number(f.amount)||0); });
-  const gk = Object.entries(grp).sort((a,b)=>b[1]-a[1]);
-  const cardSum = (c.fixed||[]).filter(f=>f.pay==="card").reduce((a,f)=>a+(Number(f.amount)||0),0);
-  $("fixBreak").hidden = !gk.length;
-  $("fixBreak").innerHTML = gk.map(([k,v])=>`<div><span>${esc(k)}</span><span>${yen(v)}</span></div>`).join("") + (cardSum?`<div><b>うちカード払い</b><b class="c-in">${yen(cardSum)}</b></div>`:"");
   $("setSave").disabled = S.readOnly || !S.dirty;
-  ["f-budget","f-fname","f-famt","f-fcard","fAdd"].forEach(id=>$(id).disabled=S.readOnly);
+  ["f-budget","f-fname","f-famt","fAdd"].forEach(id=>$(id).disabled=S.readOnly);
 }
 function catWork(){ if(!S.catDraft) S.catDraft=JSON.parse(JSON.stringify(S.cats)); return S.catDraft; }
 function renderCatEdit(){
@@ -708,22 +634,18 @@ function renderCatEdit(){
 function monthFlow(m, txs){
   const v=txs.filter(t=>t.month===m);
   const inc=v.filter(t=>t.type==="in").reduce((a,t)=>a+t.amount,0);
-  const cashOut=v.filter(t=>t.type==="out" && (!t.pay||t.pay==="cash"||!cardOf(t.pay))).reduce((a,t)=>a+t.amount,0);
-  const fixBank=(S.cfg.fixed||[]).filter(f=>!cardOfFixed(f)).reduce((a,f)=>a+(Number(f.amount)||0),0);
-  const ctx=txs.filter(t=>t.pay&&t.pay!=="cash");
-  let card=0, pending=false;
-  S.cards.forEach(c=>{ const st=stmtFor(c,m); const a=billAmount(c,st,ctx).total; if(a>0){ card+=a; if(st.payDate>today()) pending=true; } });
-  const outAll=cashOut+fixBank+card;
-  return {m,inc,outAll,net:inc-outAll,pending};
+  const out=v.filter(t=>t.type==="out").reduce((a,t)=>a+t.amount,0);
+  const fix=fixedFor(m).total;
+  return {m,inc,out,fix,outAll:out+fix,net:inc-out-fix};
 }
 const man = n => { const a=Math.abs(n); return (n<0?"−":"+")+(a>=10000?(Math.round(a/1000)/10)+"万":a.toLocaleString("ja-JP")); };
 function renderFlow(){
   const h=S.hist;
-  if(!h.length){
+  if(!h.length && !Object.keys(S.fixLogs).length){
     $("flowChart").innerHTML=`<div class="empty"><strong>まだ記録がありません</strong>収入と支出を記録すると、月ごとのプラス・マイナスがここにグラフで並びます。</div>`;
     $("flowList").innerHTML=""; return;
   }
-  const first=h.reduce((a,t)=>t.month<a?t.month:a, S.curMonth);
+  const first=[...h.map(t=>t.month),...Object.keys(S.fixLogs)].reduce((a,x)=>x<a?x:a, S.curMonth);
   const ms=[]; for(let k=-11;k<=0;k++){ const [y,mo]=S.curMonth.split("-").map(Number); const [a,b]=addM(y,mo,k); const m=a+"-"+pad2(b); if(m>=first) ms.push(m); }
   const rows=ms.map(m=>monthFlow(m,h));
   const W=340,H=170,top=18,bot=20,n=rows.length, maxAbs=Math.max(1,...rows.map(r=>Math.abs(r.net)));
@@ -734,16 +656,16 @@ function renderFlow(){
   const bars=rows.map((r,i)=>{ const x=i*slot+(slot-bw)/2, hgt=Math.max(1,Math.abs(r.net)*scale), y=r.net>=0?zero-hgt:zero;
     const cur=r.m===S.curMonth; const lx=i*slot+slot/2;
     const val = n<=6||cur ? `<text class="v" x="${lx}" y="${r.net>=0?y-4:y+hgt+12}" text-anchor="middle">${man(r.net)}</text>` : "";
-    return `<rect class="${r.net>=0?"pos":"neg"}${cur&&r.pending?" cur":""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt.toFixed(1)}" rx="3"/>${val}<text x="${lx}" y="${H-4}" text-anchor="middle">${Number(r.m.slice(5))}月</text>`; }).join("");
+    return `<rect class="${r.net>=0?"pos":"neg"}${cur?" cur":""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt.toFixed(1)}" rx="3"/>${val}<text x="${lx}" y="${H-4}" text-anchor="middle">${Number(r.m.slice(5))}月</text>`; }).join("");
   $("flowChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="月ごとの収支のグラフ"><line class="axis" x1="0" x2="${W}" y1="${zero}" y2="${zero}"/>${bars}</svg>`;
   const total=rows.reduce((a,r)=>a+r.net,0);
   $("flowList").innerHTML=[...rows].reverse().map(r=>`<button class="flow" data-fm="${r.m}">
-      <span class="m">${mLabel(r.m)}${r.m===S.curMonth?`<span class="tag">途中${r.pending?"・予定含む":""}</span>`:""}</span>
+      <span class="m">${mLabel(r.m)}${r.m===S.curMonth?`<span class="tag">途中</span>`:""}</span>
       <span class="n num ${r.net<0?"c-out":"c-in"}">${r.net<0?"−":"+"}${yen(Math.abs(r.net))}</span>
-      <span class="d num">収入 ${yen(r.inc)}　出ていった額 ${yen(r.outAll)}</span></button>`).join("")
+      <span class="d num">収入 ${yen(r.inc)}　使った額 ${yen(r.out)}　固定費 ${yen(r.fix)}</span></button>`).join("")
     + `<div class="flowsum num"><span class="label">${rows.length}か月の合計</span><b class="${total<0?"c-out":"c-in"}">${total<0?"−":"+"}${yen(Math.abs(total))}</b></div>`;
 }
-function renderAll(){ renderBills(); renderTop(); renderFlow(); renderInput(); renderList(); renderSettings(); renderCatEdit(); }
+function renderAll(){ renderTop(); renderFlow(); renderInput(); renderList(); renderSettings(); renderCatEdit(); }
 
 /* ---------- 操作 ---------- */
 document.querySelector("nav.tabs").addEventListener("click", e=>{
@@ -795,10 +717,10 @@ function errMsg(e){
 $("saveBtn").onclick=async()=>{
   if(!S.db||!S.amt||!S.cat||S.saving) return;
   S.saving=true; renderInput();
-  const rec={type:S.type,amount:Number(S.amt),cat:S.cat,date:S.date,month:S.date.slice(0,7),memo:S.memo,pay:S.type==="out"?S.pay:"cash",by:S.me||null,at:Date.now()};
+  const rec={type:S.type,amount:Number(S.amt),cat:S.cat,date:S.date,month:S.date.slice(0,7),memo:S.memo,by:S.me||null,at:Date.now()};
   try{
     await S.db.collection("tx").add(rec);
-    toast((rec.type==="in"?"収入 ":"")+yen(rec.amount)+"（"+rec.cat+(rec.pay!=="cash"?"・"+(cardOf(rec.pay)||{}).name:"")+"）を記録しました");
+    toast((rec.type==="in"?"収入 ":"")+yen(rec.amount)+"（"+rec.cat+"）を記録しました");
     S.amt=""; S.memo=""; $("f-memo").value=""; S.date=today(); $("f-date").value=S.date; $("more").open=false; closeSheet();
   }catch(e){ toast(errMsg(e)); }
   S.saving=false; renderInput();
@@ -813,63 +735,27 @@ $("list").addEventListener("click",async e=>{
 $("mPrev").onclick=()=>{ S.viewMonth=shiftMonth(S.viewMonth,-1); subView(); };
 $("mNext").onclick=()=>{ S.viewMonth=shiftMonth(S.viewMonth,1); subView(); };
 
-S.fpay="bank";
-function renderFpay(){
-  $("f-pseg").querySelectorAll("button").forEach(b=>{ b.setAttribute("aria-pressed", b.dataset.p===S.fpay); b.disabled=S.readOnly; });
-  $("f-fcard").hidden = !(S.fpay==="card" && S.cards.length);
-  $("f-nocard").hidden = !(S.fpay==="card" && !S.cards.length);
-}
-function fixPaySelect(f,i){
-  const c=cardOfFixed(f); const v = f.pay==="card" ? (c?"card:"+c.id:"card:?") : (f.pay==="cash"?"cash":"bank");
-  const opts=[["bank","口座引き落とし"],...S.cards.map(k=>["card:"+k.id,"カード・"+k.name]),...(v==="card:?"?[["card:?","カード・"+(f.card||"未登録")+"（未登録）"]]:[]),["cash","振込・現金"]];
-  return `<select class="${f.pay==="card"?"card":""}" data-fxp="${i}" aria-label="${esc(f.name)}の支払い方法" ${S.readOnly?"disabled":""}>${opts.map(([val,l])=>`<option value="${esc(val)}" ${val===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
-}
-$("f-pseg").addEventListener("click",e=>{ const b=e.target.closest("[data-p]"); if(!b) return; S.fpay=b.dataset.p; renderFpay(); });
-$("f-gocard").onclick=()=>{ $("k-name").scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>$("k-name").focus(),300); };
-$("fixList").addEventListener("change",e=>{
-  const t=e.target.closest("[data-fxp]"); if(!t) return; const f=draft().fixed[Number(t.dataset.fxp)]; const v=t.value;
-  if(v==="card:?") return;
-  if(v.startsWith("card:")){ const c=cardOf(v.slice(5)); f.pay="card"; f.cardId=c.id; f.card=c.name; }
-  else { f.pay=v; delete f.cardId; delete f.card; }
-  S.dirty=true; renderSettings(); toast("変更しました。「予算・固定費を保存」で確定します");
-});
 function draft(){ if(!S.draft) S.draft=JSON.parse(JSON.stringify({budget:S.cfg.budget||0,fixed:S.cfg.fixed||[]})); return S.draft; }
 $("f-budget").oninput=e=>{ draft().budget=Math.max(0,Math.floor(Number(e.target.value)||0)); S.dirty=true; renderSettings(); };
 $("fAdd").onclick=()=>{
   const n=$("f-fname").value.trim(), a=Math.floor(Number($("f-famt").value)||0);
   if(!n||a<=0){ toast("項目名と金額を入れてください"); return; }
-  if(S.fpay==="card"){
-    const c=cardOf($("f-fcard").value); if(!c){ toast("先に支払うカードを登録してください"); return; }
-    draft().fixed.push({name:n,amount:a,pay:"card",cardId:c.id,card:c.name});
-  } else draft().fixed.push({name:n,amount:a,pay:S.fpay});
+  draft().fixed.push({name:n,amount:a});
   S.dirty=true; $("f-fname").value=""; $("f-famt").value=""; renderSettings();
   toast("追加しました。「予算・固定費を保存」で確定します");
 };
-/* カード */
-(()=>{ $("k-close").innerHTML=Array.from({length:30},(_,i)=>`<option value="${i+1}">${i+1}日</option>`).join("")+`<option value="31">月末</option>`;
-  $("k-pay").innerHTML=Array.from({length:30},(_,i)=>`<option value="${i+1}">${i+1}日</option>`).join("")+`<option value="31">末日</option>`;
-  $("k-close").value="31"; $("k-pay").value="27"; })();
-async function saveCards(list, msg){
-  try{ await S.db.doc("config/cards").set({cards:list}); toast(msg); return true; }catch(e){ toast(errMsg(e)); return false; }
-}
-$("kAdd").onclick=async()=>{
-  const n=$("k-name").value.trim(); if(!n){ toast("カード名を入れてください"); return; }
-  if(S.cards.some(c=>c.name===n)){ toast("「"+n+"」はもう登録されています"); return; }
-  if(!S.db) return; $("kAdd").disabled=true;
-  const c={id:"k"+Date.now().toString(36),name:n,close:Number($("k-close").value),off:Number($("k-off").value),pay:Number($("k-pay").value)};
-  if(await saveCards([...S.cards,c],"「"+n+"」を登録しました")) $("k-name").value="";
-  $("kAdd").disabled=S.readOnly;
-};
-$("cardList").addEventListener("click",async e=>{
-  const b=e.target.closest("[data-kdel]"); if(!b) return; const id=b.dataset.kdel;
-  if(S.kArmed!==id){ S.kArmed=id; renderCards(); clearTimeout(S.kArmT); S.kArmT=setTimeout(()=>{S.kArmed=null;renderCards();},3000); return; }
-  S.kArmed=null; await saveCards(S.cards.filter(c=>c.id!==id),"カードを削除しました");
+$("fixList").addEventListener("input",e=>{
+  const t=e.target.closest("[data-fxi]"); if(!t) return; const f=draft().fixed[Number(t.dataset.fxi)];
+  if(t.dataset.fxf==="name") f.name=t.value.slice(0,30); else f.amount=Math.max(0,Math.floor(Number(t.value)||0));
+  S.dirty=true; $("fixTotal").textContent=yen(fixedTotal(S.draft)); $("setSave").disabled=S.readOnly;
 });
-$("payRow").addEventListener("click",e=>{ const b=e.target.closest("[data-pay]"); if(!b) return; S.pay=b.dataset.pay; try{ localStorage.setItem("kakeibo.pay",S.pay); }catch(err){} renderPayRow(); });
 $("fixList").addEventListener("click",e=>{ const b=e.target.closest("[data-fx]"); if(!b) return; draft().fixed.splice(Number(b.dataset.fx),1); S.dirty=true; renderSettings(); });
 $("setSave").onclick=async()=>{
   if(!S.db||!S.draft) return; $("setSave").disabled=true;
-  try{ await S.db.doc("config/main").set({budget:S.draft.budget,fixed:S.draft.fixed}); S.dirty=false; S.draft=null; toast("設定を保存しました"); }
+  const fixed=S.draft.fixed.map(f=>({name:String(f.name||"").trim()||"固定費",amount:Math.max(0,Math.floor(Number(f.amount)||0))})).filter(f=>f.amount>0);
+  try{ await S.db.doc("config/main").set({budget:S.draft.budget,fixed});
+    await S.db.doc("fixedLog/"+S.curMonth).set({items:fixed,total:sumFixed(fixed)});
+    S.dirty=false; S.draft=null; toast("設定を保存しました"); }
   catch(e){ toast(errMsg(e)); }
   renderAll();
 };
@@ -918,15 +804,8 @@ function subMonth(m, cb){
     e=>{ clearTimeout(S.loadT); if(e.code!=="revoked") banner("記録を読み込めませんでした。ページを開き直してください。"); }
   );
 }
-let unVCard=null;
 function subView(){
   if(unView){ unView(); unView=null; }
-  if(unVCard){ unVCard(); unVCard=null; }
-  S.vCardTx=[];
-  if(S.db && S.viewMonth!==S.curMonth){
-    const [y,m]=S.viewMonth.split("-").map(Number); const ms=[-4,-3,-2,-1,0].map(k=>{ const [a,b]=addM(y,m,k); return a+"-"+pad2(b); });
-    unVCard=S.db.collection("tx").where("month","in",ms).onSnapshot(sn=>{ S.vCardTx=sn.docs.map(d=>({id:d.id,...d.data()})).filter(t=>t.pay&&t.pay!=="cash"); renderList(); }, ()=>{});
-  }
   if(S.viewMonth===S.curMonth){ S.view=S.cur; renderList(); return; }
   S.view=[]; renderList();
   unView=subMonth(S.viewMonth, list=>{ S.view=list; renderList(); });
@@ -959,6 +838,17 @@ function authMsg(e){
   return "ログインできませんでした（"+c+"）。";
 }
 let started=false;
+/* 毎月1日（その月に初めて開いたとき）に、今の固定費をその月の分として記録する */
+function ensureFixLog(){
+  if(!S.db||!S.cfgReady||!S.logsReady||!S.histReady||ensureFixLog.done===S.curMonth) return;
+  ensureFixLog.done=S.curMonth;
+  /* 記録がまだない月（今月と、記録のある過去の月）を、今の固定費で確定させる。以後の変更で過去の月は変わらない */
+  const months=[...new Set(S.hist.map(t=>t.month))].filter(m=>m<S.curMonth && !S.fixLogs[m]);
+  const cur=(S.cfg.fixed||[]).filter(f=>f.amount>0);
+  if(!S.fixLogs[S.curMonth]) S.db.doc("fixedLog/"+S.curMonth).set({items:cur,total:sumFixed(cur)}).catch(()=>{ ensureFixLog.done=null; });
+  months.forEach(m=>{ const items=Object.keys(S.fixLogs).some(k=>k>m)?S.fixLogs[Object.keys(S.fixLogs).filter(k=>k>m).sort()[0]].items:cur;
+    S.db.doc("fixedLog/"+m).set({items,total:sumFixed(items)}).catch(()=>{}); });
+}
 async function startData(db, u){
   S.db=db; S.user=userShim; S.me=u.uid;
   $("a-email").textContent=u.email||"";
@@ -967,18 +857,18 @@ async function startData(db, u){
     const mine=S.people[S.me]; if(document.activeElement!==$("a-name")) $("a-name").value=mine&&mine.name||"";
     if(!mine && !s.metadata.fromCache){ db.doc("users/"+S.me).set({name:(u.email||"").split("@")[0].slice(0,12)}).catch(()=>{}); }
     renderList(); renderRecent(); }, ()=>{});
-  db.doc("config/main").onSnapshot(s=>{ const d=s.exists?s.data():{}; S.cfg={budget:Number(d.budget)||0,fixed:Array.isArray(d.fixed)?d.fixed:[]}; renderAll(); }, ()=>{});
+  db.doc("config/main").onSnapshot(s=>{ const d=s.exists?s.data():{};
+    S.cfg={budget:Number(d.budget)||0,fixed:(Array.isArray(d.fixed)?d.fixed:[]).map(f=>({name:String(f.name||""),amount:Number(f.amount)||0}))};
+    if(!s.metadata.fromCache) S.cfgReady=true; ensureFixLog(); renderAll(); }, ()=>{});
+  db.collection("fixedLog").onSnapshot(s=>{ S.fixLogs={};
+    s.docs.forEach(d=>{ const x=d.data(); const items=Array.isArray(x.items)?x.items:[]; S.fixLogs[d.id]={items,total:Number(x.total)||sumFixed(items)}; });
+    if(!s.metadata.fromCache) S.logsReady=true; ensureFixLog(); renderAll(); }, ()=>{});
   db.doc("config/cats").onSnapshot(s=>{ const d=s.exists?s.data():{}; const o=cleanCats(d.out), i=cleanCats(d.in);
     S.cats={out:o.length?o:DEF_CATS.out, in:i.length?i:DEF_CATS.in};
     if(S.cat && !S.cats[S.type].some(c=>c.n===S.cat)) S.cat=null;
     renderInput(); if(!S.catDraft) renderCatEdit(); }, ()=>{});
-  db.doc("config/cards").onSnapshot(s=>{ const d=s.exists?s.data():{};
-    S.cards=(Array.isArray(d.cards)?d.cards:[]).filter(c=>c&&c.id&&c.name).map(c=>({id:String(c.id),name:String(c.name).slice(0,20),close:Math.min(31,Math.max(1,Number(c.close)||31)),off:Number(c.off)===2?2:1,pay:Math.min(31,Math.max(1,Number(c.pay)||27))}));
-    renderBills(); renderPayRow(); renderSettings(); renderList(); renderRecent(); renderFlow(); }, ()=>{});
-  { const [y,m]=S.curMonth.split("-").map(Number); const ms=[-4,-3,-2,-1,0].map(k=>{ const [a,b]=addM(y,m,k); return a+"-"+pad2(b); });
-    db.collection("tx").where("month","in",ms).onSnapshot(s=>{ S.cardTx=s.docs.map(d=>({id:d.id,...d.data()})).filter(t=>t.pay&&t.pay!=="cash"); renderBills(); renderList(); }, ()=>{}); }
   { const [y,m]=S.curMonth.split("-").map(Number); const ms=[]; for(let k=-15;k<=0;k++){ const [a,b]=addM(y,m,k); ms.push(a+"-"+pad2(b)); }
-    db.collection("tx").where("month","in",ms).onSnapshot(s=>{ S.hist=s.docs.map(d=>({id:d.id,...d.data()})); renderFlow(); }, ()=>{}); }
+    db.collection("tx").where("month","in",ms).onSnapshot(s=>{ S.hist=s.docs.map(d=>({id:d.id,...d.data()})); if(!s.metadata.fromCache) S.histReady=true; ensureFixLog(); renderFlow(); }, ()=>{}); }
   subMonth(S.curMonth, list=>{ S.cur=list; if(S.viewMonth===S.curMonth) S.view=list; renderTop(); renderList(); });
   renderAll();
 }
